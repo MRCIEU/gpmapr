@@ -265,9 +265,10 @@ compress_effect_matrix <- function(x_matrix,
     stop("No target-trait SNPs after filtering")
   }
 
+  # A row with no trait_id cannot be a matrix row (NA row names break the EBMF fit)
   cg <- coloc_groups |>
     dplyr::filter(coloc_group_id %in% target_snps$coloc_group_id) |>
-    dplyr::filter(!is.na(beta), !is.na(se), se > 0) |>
+    dplyr::filter(!is.na(trait_id), !is.na(beta), !is.na(se), se > 0) |>
     dplyr::mutate(z = beta / se) |>
     dplyr::inner_join(
       target_snps |> dplyr::select("coloc_group_id", "snp_id"),

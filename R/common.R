@@ -185,17 +185,19 @@ mask_padded_associations <- function(associations) {
 }
 
 
-#' Stamp a lookup id onto a GWAS upload's own coloc_groups rows
+#' Stamp a lookup id onto a GWAS upload's coloc_groups rows
 #'
-#' The upload's own rows are those with `source == "upload"` and the upload's own `gwas_upload_id` (rows from
-#' an upload it was compared with have that upload's id); rows from existing GPMap studies keep their numeric
+#' The upload's own rows are those with `source == "upload"` and the upload's own `gwas_upload_id`; they get
+#' `lookup_id`. Rows from an upload it was compared with have that upload's `gwas_upload_id` and its GUID in
+#' `study`, which becomes their `trait_id`, so each compared upload is a distinct, identified trait downstream
+#' (as an `NA` id it would break the pleiotropy matrix). Rows from existing GPMap studies keep their numeric
 #' `trait_id`.
 #'
 #' @param coloc_groups A coloc_groups dataframe.
 #' @param upload_id The upload's own id (`trait$id` of the upload result).
 #' @param lookup_id The id callers use (usually the upload GUID).
 #' @param trait_name Optional display name for own rows missing `trait_name`.
-#' @return `coloc_groups` with `trait_id` set on the upload's own rows.
+#' @return `coloc_groups` with `trait_id` set on the upload's own rows and on compared uploads' rows.
 #' @keywords internal
 #' @noRd
 .stamp_gwas_upload_trait_id <- function(coloc_groups,
@@ -215,6 +217,12 @@ mask_padded_associations <- function(associations) {
     own_rows <- coloc_groups$source %in% "upload" & coloc_groups$gwas_upload_id %in% upload_id
   }
   coloc_groups$trait_id[own_rows] <- as.character(lookup_id)
+
+  if (all(c("source", "study") %in% names(coloc_groups))) {
+    compared_rows <- coloc_groups$source %in% "upload" & !own_rows & is.na(coloc_groups$trait_id) &
+      !is.na(coloc_groups$study) & nzchar(as.character(coloc_groups$study))
+    coloc_groups$trait_id[compared_rows] <- as.character(coloc_groups$study[compared_rows])
+  }
 
   if (!is.null(trait_name) && "trait_name" %in% names(coloc_groups)) {
     fill_name <- own_rows & (is.na(coloc_groups$trait_name) | coloc_groups$trait_name == "")

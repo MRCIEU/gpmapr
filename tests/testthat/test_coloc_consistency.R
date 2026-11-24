@@ -26,11 +26,12 @@ test_that("compress_effect_matrix() soft-compresses extremes without hard clip",
   expect_gt(abs(y_gentle[1, 2]), abs(y[1, 2]))
 })
 
-test_that("GWAS upload own coloc rows are stamped with the lookup GUID", {
+test_that("GWAS upload coloc rows are stamped with their upload GUIDs", {
   guid <- "7a289615-c1b4-91f3-3d97-887f60de9155"
+  compared_guid <- "11111111-2222-3333-4444-555555555555"
   # As returned by API 1.1.0: the upload's own rows have source "upload" and its gwas_upload_id (55); a
-  # compared upload's rows have its own id (77); existing studies have their trait_id. The last existing
-  # row's GPMap trait id happens to equal the upload id and must not be stamped.
+  # compared upload's rows have its own id (77) and its GUID in `study`; existing studies have their
+  # trait_id. The last existing row's GPMap trait id happens to equal the upload id and must not be stamped.
   cg <- data.frame(
     source = c("upload", "existing", "upload", "existing", "upload"),
     gwas_upload_id = c(55, NA, 55, NA, 77),
@@ -38,6 +39,7 @@ test_that("GWAS upload own coloc rows are stamped with the lookup GUID", {
     study_extraction_id = c(1, 5, 2, 6, 3),
     trait_id = c(NA, 2527, NA, 55, NA),
     trait_name = c(NA, "Allergic rhinitis", NA, "Other trait", "Compared"),
+    study = c(guid, "GCST1", guid, "GCST2", compared_guid),
     variant_id = c(1, 1, 2, 2, 1),
     stringsAsFactors = FALSE
   )
@@ -64,7 +66,7 @@ test_that("GWAS upload own coloc rows are stamped with the lookup GUID", {
   expect_equal(groups$trait_name[own], c("Atopic", "Atopic"))
   expect_equal(groups$beta[own], c(0.2, -0.1))
   expect_equal(groups$trait_id[groups$source == "existing"], c("2527", "55"))
-  expect_true(is.na(groups$trait_id[groups$gwas_upload_id %in% 77]))
+  expect_equal(groups$trait_id[groups$gwas_upload_id %in% 77], compared_guid)
   expect_equal(decorated$trait$guid, guid)
 })
 
@@ -306,6 +308,26 @@ test_that("the pleiotropy matrix keeps the target trait's SNPs from shared coloc
   expect_true(setequal(colnames(p1$x_matrix), c("v1", "v2", "v3")))
   expect_true(setequal(colnames(p2$x_matrix), c("v4", "v5")))
   expect_true("feature_type" %in% names(p1$trait_info))
+})
+
+test_that("the pleiotropy matrix leaves out rows with no trait_id", {
+  coloc_groups <- data.frame(
+    trait_id = c("1", "1", "99", "99", NA, NA),
+    trait_name = c("A", "A", "bg", "bg", "unknown", "unknown"),
+    coloc_group_id = c(10L, 11L, 10L, 11L, 10L, 11L),
+    variant_id = c("v1", "v2", "v1", "v2", "v1", "v2"),
+    display_snp = c("rs1", "rs2", "rs1", "rs2", "rs1", "rs2"),
+    chr = 1L,
+    bp = c(1L, 2L, 1L, 2L, 1L, 2L),
+    beta = c(1, 1, 0.5, -0.5, 0.3, 0.3),
+    se = rep(0.1, 6),
+    min_p = 1e-10,
+    stringsAsFactors = FALSE
+  )
+
+  p <- pleiotropy_matrix_for("1", coloc_groups)
+  expect_setequal(rownames(p$x_matrix), c("1", "99"))
+  expect_false(anyNA(rownames(p$x_matrix)))
 })
 
 test_that("univariate input can exclude trans markers", {
