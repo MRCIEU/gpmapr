@@ -392,6 +392,9 @@ program_cards <- function(x, tiers = c("high", "medium"), n = 3L, n_genes = 10L,
 
 # "<trait name> P<k>" for a program id "<trait_id>:<k>".
 .program_display_label <- function(program_id, trait_name) {
+  if (length(program_id) == 0) {
+    return(character(0))
+  }
   k <- sub("^.*:", "", as.character(program_id))
   return(paste0(trait_name, " P", k))
 }

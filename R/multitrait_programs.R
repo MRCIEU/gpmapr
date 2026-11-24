@@ -446,10 +446,14 @@ build_program_families <- function(result,
 #' @title Canonical Locus Ids Across Traits
 #' @description Put one trait's locus ids on an id space that is comparable
 #' across traits: GPMap's shared `coloc_group_id`. An uploaded GWAS trait's own
-#' ids are translated through any bridge to an existing trait; an upload locus
-#' no bridge covers keeps a trait-prefixed id (`"<trait_id>:<id>"`), so it
-#' counts towards a union but never matches another trait's locus. Ids of an
-#' existing (non-upload) trait are returned unchanged.
+#' ids are translated through any bridge to an existing trait. A remaining
+#' upload locus that bridges to another upload's locus is named by its group of
+#' bridged upload loci: every upload-upload bridge row joins two
+#' `"<trait_id>:<id>"` loci, and each connected group takes its smallest name,
+#' so the same locus gets the same id in every upload it bridges. An upload
+#' locus no bridge covers keeps its own trait-prefixed id, so it counts towards
+#' a union but never matches another trait's locus. Ids of an existing
+#' (non-upload) trait are returned unchanged.
 #' @param ids The trait's own `coloc_group_id`s.
 #' @param trait_id The trait the ids belong to.
 #' @param bridges Locus bridges, normally
@@ -473,8 +477,36 @@ canonical_locus_ids <- function(ids, trait_id, bridges = NULL) {
     todo <- is.na(out)
     out[todo] <- .translate_locus_ids_positional(ids[todo], trait_id, partners, bridges)
   }
-  out[is.na(out)] <- paste0(trait_id, ":", ids[is.na(out)])
+  todo <- is.na(out)
+  out[todo] <- .upload_locus_groups(paste0(trait_id, ":", ids[todo]), bridges)
   return(out)
+}
+
+
+# Name each "<trait_id>:<coloc_group_id>" upload locus by its connected group of
+# upload-upload bridge rows (the group's smallest name); a locus in no
+# upload-upload bridge keeps its own name.
+.upload_locus_groups <- function(loci, bridges) {
+  edges <- dplyr::bind_rows(lapply(bridges, function(bridge) {
+    if (is.null(bridge) || nrow(bridge) == 0 ||
+          !is_guid(bridge$trait_a[1]) || !is_guid(bridge$trait_b[1])) {
+      return(NULL)
+    }
+    keep <- !is.na(bridge$coloc_group_id_a) & !is.na(bridge$coloc_group_id_b)
+    return(data.frame(
+      from = paste0(bridge$trait_a[keep], ":", bridge$coloc_group_id_a[keep]),
+      to = paste0(bridge$trait_b[keep], ":", bridge$coloc_group_id_b[keep]),
+      stringsAsFactors = FALSE
+    ))
+  }))
+  if (length(loci) == 0 || nrow(edges) == 0) {
+    return(loci)
+  }
+  membership <- igraph::components(igraph::graph_from_data_frame(edges, directed = FALSE))$membership
+  group_name <- tapply(names(membership), membership, min)
+  linked <- loci %in% names(membership)
+  loci[linked] <- unname(group_name[as.character(membership[loci[linked]])])
+  return(loci)
 }
 
 

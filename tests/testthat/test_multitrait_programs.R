@@ -216,6 +216,34 @@ test_that("an upload's loci are put on the shared id space through its bridge", 
   expect_equal(m$n_union_loci, 4L)  # e1, e2, e5, upload-only u9
 })
 
+test_that("canonical_locus_ids matches loci between uploads through their bridges", {
+  g1 <- "11111111-1111-1111-1111-111111111111"
+  g2 <- "22222222-2222-2222-2222-222222222222"
+  g3 <- "33333333-3333-3333-3333-333333333333"
+  bridge <- function(ta, tb, a, b) {
+    data.frame(
+      trait_a = ta, trait_b = tb, coloc_group_id_a = a, coloc_group_id_b = b, r = 1,
+      stringsAsFactors = FALSE
+    )
+  }
+  bridges <- list(
+    bridge(g1, g2, c("1", "2"), c("10", "20")),
+    bridge(g2, g3, c("20", "30"), c("200", "300"))
+  )
+  names(bridges) <- c(gpmapr:::.locus_bridge_key(g1, g2), gpmapr:::.locus_bridge_key(g2, g3))
+
+  l1 <- canonical_locus_ids(c("1", "2", "9"), g1, bridges)
+  l2 <- canonical_locus_ids(c("10", "20", "30"), g2, bridges)
+  l3 <- canonical_locus_ids(c("200", "300"), g3, bridges)
+  expect_equal(l1, paste0(g1, ":", c("1", "2", "9")))
+  # g2's 10 and 20 are g1's 1 and 2; g3's 200 is g2's 20 and so g1's 2
+  expect_equal(l2, c(paste0(g1, ":1"), paste0(g1, ":2"), paste0(g2, ":30")))
+  expect_equal(l3, c(paste0(g1, ":2"), paste0(g2, ":30")))
+  expect_length(intersect(l1, l2), 2L)
+  expect_length(intersect(l1, l3), 1L)
+  expect_length(intersect(l2, l3), 2L)
+})
+
 test_that("extract_program_loadings returns loci, profiles and meta", {
   sim <- simulate_trait(
     n_coloc_groups = 40,
