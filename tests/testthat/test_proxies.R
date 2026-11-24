@@ -18,6 +18,35 @@ test_that("an uploaded GWAS lists the trait it measures as well as its groups", 
   expect_equal(nrow(p), 5L)
 })
 
+test_that("an anchor alone in its duplicate group still gets its proxy group", {
+  p <- anchor_proxies("103", duplicates = fake_duplicates())
+  expect_setequal(p$trait_id, c("100", "101", "102", "104"))
+  expect_true(all(p$source == "proxy_group"))
+  self <- .proxy_table("103", fake_duplicates(), include_self = TRUE)
+  expect_equal(self$source[self$trait_id == "103"], "anchor_trait")
+  expect_equal(nrow(self), 5L)
+})
+
+test_that("an anchor alone in its duplicate group and in no proxy group has no proxies", {
+  dups <- rbind(fake_duplicates(), data.frame(
+    trait_id = 300L, trait_name = "Lone", duplicate_group = 5L, is_representative = TRUE,
+    match_rules = NA, proxy_group_id = NA, proxy_group_name = NA, proxy_rules = NA,
+    stringsAsFactors = FALSE
+  ))
+  expect_equal(nrow(anchor_proxies("300", duplicates = dups)), 0L)
+  self <- .proxy_table("300", dups, include_self = TRUE)
+  expect_equal(self$trait_id, "300")
+  expect_equal(self$source, "anchor_trait")
+})
+
+test_that("a proxy group holding only the anchor's duplicates adds no proxy rows", {
+  dups <- fake_duplicates()
+  dups$proxy_group_id[dups$trait_id %in% c(200L, 201L)] <- 20L
+  p <- anchor_proxies("200", duplicates = dups)
+  expect_equal(p$trait_id, "201")
+  expect_equal(p$source, "duplicate_of_anchor")
+})
+
 test_that("the older duplicates shape falls back to the duplicate group", {
   old <- data.frame(
     trait_id = c(101L, 102L, 201L), trait_name = c("A (UKB)", "A (SPA)", "B copy"),

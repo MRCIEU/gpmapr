@@ -64,11 +64,12 @@ anchor_proxies <- function(trait_id, duplicates = trait_duplicates(), coloc_grou
   if ("duplicate_group" %in% names(duplicates)) {
     group <- duplicates$duplicate_group[duplicates$trait_id == trait_id]
     group <- group[!is.na(group)]
-    if (length(group) > 0) {
-      members <- duplicates[
-        duplicates$duplicate_group %in% group & duplicates$trait_id != trait_id, ,
-        drop = FALSE
-      ]
+    members <- duplicates[
+      duplicates$duplicate_group %in% group & duplicates$trait_id != trait_id, ,
+      drop = FALSE
+    ]
+    # An anchor alone in its duplicate group has no duplicates to list
+    if (nrow(members) > 0) {
       rule <- if ("match_rules" %in% names(members)) members$match_rules else NA_character_
       rows$dup <- data.frame(
         trait_id = members$trait_id, trait_name = as.character(members$trait_name),
@@ -103,12 +104,13 @@ anchor_proxies <- function(trait_id, duplicates = trait_duplicates(), coloc_grou
   if ("proxy_group_id" %in% names(duplicates)) {
     group <- duplicates$proxy_group_id[duplicates$trait_id == trait_id]
     group <- group[!is.na(group)]
-    if (length(group) > 0) {
-      members <- duplicates[
-        duplicates$proxy_group_id %in% group & duplicates$trait_id != trait_id, ,
-        drop = FALSE
-      ]
-      members <- members[!members$trait_id %in% rows$dup$trait_id, , drop = FALSE]
+    members <- duplicates[
+      duplicates$proxy_group_id %in% group & duplicates$trait_id != trait_id, ,
+      drop = FALSE
+    ]
+    members <- members[!members$trait_id %in% rows$dup$trait_id, , drop = FALSE]
+    # Nothing to add when the proxy group holds only the anchor and its duplicates
+    if (nrow(members) > 0) {
       rule <- if ("proxy_rules" %in% names(members)) members$proxy_rules else NA_character_
       rows$proxy <- data.frame(
         trait_id = members$trait_id, trait_name = as.character(members$trait_name),
