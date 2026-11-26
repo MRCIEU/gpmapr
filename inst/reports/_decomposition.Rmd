@@ -5,6 +5,7 @@ fit_table <- gpmapr:::.report_fit_table(d)
 excluded_table <- gpmapr:::.report_excluded_table(gpmapr::excluded(d))
 n_background_duplicates <- gpmapr:::.report_background_counts(gpmapr::excluded(d))
 program_table <- gpmapr:::.report_program_table(d)
+single_trait_table <- gpmapr:::.report_single_trait_table(d)
 cards_table <- gpmapr:::.report_cards_table(d)
 distinctness <- if (is.null(d$annotation)) NULL else d$annotation$distinctness$summary
 ```
@@ -71,6 +72,23 @@ if (nrow(program_table) == 0) {
 
 ```{r fig.width = 8, fig.height = max(3, 0.25 * nrow(program_table) + 1.5)}
 if (nrow(program_table) > 0) print(gpmapr::plot_programs(d))
+```
+
+```{r results = "asis"}
+if (nrow(single_trait_table) > 0) {
+  cat(
+    "\n\n**Single-trait programs.** A single_trait program could be one background ",
+    "trait's chance overlap with the anchor's loci. Its dominant trait is tested for ",
+    "colocalizing with the anchor at more loci than its genome-wide number of loci ",
+    "predicts (`loci_shared` against `expected`, a Poisson test with BH correction ",
+    "across the anchor's background traits). **enriched** programs describe sharing ",
+    "with that trait beyond chance; the tier is unchanged and they are not linked across ",
+    "traits. A very large `ratio` usually means the trait restates the anchor (a subtype, ",
+    "medication or treatment of it).\n\n", sep = ""
+  )
+  print(knitr::kable(single_trait_table[, setdiff(names(single_trait_table), "trait")],
+                     format = "html", caption = "Single-trait programs and the support for them"))
+}
 ```
 
 ```{r results = "asis"}

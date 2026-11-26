@@ -20,6 +20,25 @@ test_that("decompose_trait returns a classed, annotated decomposition", {
   expect_identical(summary(d), d$programs)
 })
 
+test_that("single_trait programs carry a support label, untested without counts", {
+  d <- simulated_decompositions()[[1]]
+  expect_true("single_trait_support" %in% names(d))
+  label_cols <- c("single_trait_support", "dominant_trait_name", "overlap_ratio", "overlap_q")
+  expect_true(all(label_cols %in% names(d$programs)))
+  single <- as.character(d$programs$confidence_tier) == "single_trait"
+  expect_true(all(is.na(d$programs$single_trait_support[!single])))
+  expect_equal(nrow(d$single_trait_support), sum(single))
+  # A simulated trait object fetches no counts, so its single_trait programs are untested.
+  expect_true(all(d$single_trait_support$single_trait_support == "untested"))
+  if (any(single)) {
+    traits <- setdiff(rownames(d$fit$x_matrix), d$trait$id)
+    counts <- stats::setNames(rep(50, length(traits)), traits)
+    s <- gpmapr:::.single_trait_support_table(d$fit, d$summary, d$trait$id, coloc_counts = counts, fetch = FALSE)
+    expect_true(all(s$single_trait_support %in% c("enriched", "not_enriched", "untested")))
+    expect_true(all(is.finite(s$overlap_q[s$single_trait_support != "untested"])))
+  }
+})
+
 test_that("programs(), annotation() and program_cards() return tidy tables", {
   d <- simulated_decompositions()[[1]]
   kept <- programs(d)

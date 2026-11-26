@@ -19,6 +19,7 @@ links_table <- gpmapr:::.report_links_table(x)
 direction_table <- gpmapr:::.report_direction_table(x)
 family_table <- gpmapr:::.report_family_table(x)
 excluded_table <- gpmapr:::.report_excluded_table(gpmapr::excluded(x))
+single_trait_table <- gpmapr:::.report_single_trait_table(x$decompositions)
 biology <- gpmapr::annotation(x, "summary")
 ```
 
@@ -181,6 +182,25 @@ if (is.null(x$family_enrichment)) {
   shown <- biology[, c("family", "trait_name", "programs", "n_snps", "categories", "tissues", "reactome", "kegg")]
   cat('<div class="table-wrap">')
   print(knitr::kable(shown, format = "html", caption = "Enrichment of each family's SNPs, per trait"))
+  cat("</div>")
+}
+```
+
+## Single-trait programs
+
+Programs resting on one background trait are not linked across traits (a
+profile carried by one trait matches any other program either almost perfectly
+or not at all). Each one's dominant trait is instead tested for colocalizing
+with the anchor at more loci than its genome-wide number of loci predicts;
+**enriched** programs describe sharing with that trait beyond chance, and a
+`co_anchor` program is carried by another trait of this comparison.
+
+```{r results = "asis"}
+if (nrow(single_trait_table) == 0) {
+  cat("No single-trait programs.\n\n")
+} else {
+  cat('<div class="table-wrap">')
+  print(knitr::kable(single_trait_table, format = "html", caption = "Single-trait programs and the support for them"))
   cat("</div>")
 }
 ```

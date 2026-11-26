@@ -172,6 +172,7 @@ trait_correspondence <- function(traits,
   })
   names(decomps) <- ids
   settings <- .correspondence_settings(decomps, settings)
+  decomps <- .correspondence_single_trait(decomps, verbose = verbose)
 
   if (verbose) message("Scoring cross-trait program pairs")
   scored <- compare_program_pairs_loadings(
@@ -460,6 +461,53 @@ summary.gpmap_correspondence <- function(object, ...) {
     created = Sys.time()
   )
   return(structure(out, class = "gpmap_correspondence"))
+}
+
+
+# The single-trait support of every decomposition, with the other anchors as
+# co-anchors. A decomposition made before the test existed gets it here, using
+# the other uploads' own coloc-group counts and fetching the rest; an existing
+# table only has its co-anchor flags brought up to date.
+.correspondence_single_trait <- function(decomps, verbose = TRUE) {
+  ids <- names(decomps)
+  known <- .upload_coloc_counts(decomps)
+  for (id in ids) {
+    d <- decomps[[id]]
+    if (is.null(d$single_trait_support)) {
+      if (!any(as.character(d$programs$confidence_tier) %in% "single_trait")) {
+        d$single_trait_support <- .empty_single_trait_support()
+      } else {
+        support <- tryCatch(
+          .single_trait_support_table(d$fit, d$summary, id, coanchor_ids = ids, coloc_counts = known),
+          error = function(e) {
+            if (verbose) message("Single-trait support not tested for ", id, ": ", conditionMessage(e))
+            return(NULL)
+          }
+        )
+        d$single_trait_support <- if (is.null(support)) .empty_single_trait_support() else support
+        d$programs <- .attach_single_trait_support(d$programs, support)
+      }
+    } else if (nrow(d$single_trait_support) > 0) {
+      s <- d$single_trait_support
+      s$coanchor <- s$coanchor | (!is.na(s$dominant_trait_id) & s$dominant_trait_id %in% setdiff(ids, id))
+      d$single_trait_support <- s
+    }
+    decomps[[id]] <- d
+  }
+  return(decomps)
+}
+
+
+# Each uploaded anchor's own number of coloc groups, keyed by its GUID.
+.upload_coloc_counts <- function(decomps) {
+  counts <- lapply(decomps, function(d) {
+    id <- as.character(d$trait$id)
+    if (!is_guid(id)) {
+      return(NULL)
+    }
+    return(stats::setNames(.own_coloc_group_count(d$coloc_groups, id), id))
+  })
+  return(unlist(unname(counts)))
 }
 
 

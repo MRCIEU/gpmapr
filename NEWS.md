@@ -16,6 +16,12 @@
 * The default `phi_high` is now 0.80 (was 0.85, Tucker's "fair similarity"),
   calibrated on replications of the same trait and simulations at the scale
   of uploaded GWAS (supplementary notes in `article/`). `phi_low` stays 0.70.
+* New `single_trait_support()` tests whether a single_trait program's
+  dominant trait colocalizes with the anchor at more loci than its
+  genome-wide number of coloc groups predicts. `decompose_trait()` labels
+  every single_trait program `enriched`, `not_enriched` or `untested`
+  (`single_trait_support` in `programs()`); the tier is unchanged and the
+  reports list the label. `decompose_trait()` gains `coloc_counts`.
 * `get_gwas(include_summary_stats = TRUE)` works again: the API now serves the
   summary statistics file itself rather than a link to it. The file is
   downloaded once per session.

@@ -15,6 +15,7 @@ decompose_trait(
   duplicates = NULL,
   annotate = TRUE,
   mappings = NULL,
+  coloc_counts = NULL,
   cores = .default_cores(),
   verbose = TRUE
 )
@@ -50,6 +51,12 @@ and not supplied.}
 \item{mappings}{Optional \code{\link[=pathway_mappings]{pathway_mappings()}} result for pathway
 enrichment, fetched when needed and not supplied.}
 
+\item{coloc_counts}{Optional named vector of each trait's number of coloc
+groups in the GPMap, for the single-trait support test
+(\code{\link[=single_trait_support]{single_trait_support()}}). When the trait is given by id, counts not
+supplied are fetched from the GPMap; for a trait object (such as a
+simulation) they are not, and the test is \code{"untested"} without them.}
+
 \item{cores}{Cores for the replication refits. Defaults to half the
 machine's physical cores; results do not depend on it.}
 
@@ -61,7 +68,11 @@ An object of class \code{gpmap_decomposition}, a list with:
 \item trait: \code{id} and \code{name}
 \item programs: one row per program of at least \code{min_module_size} SNPs,
 ordered by \code{\link[=order_programs_by_confidence]{order_programs_by_confidence()}}, with \code{program_id},
-\code{trait_id} and \code{trait_name}
+\code{trait_id} and \code{trait_name}, and for single_trait programs the
+\code{single_trait_support} label with its \code{dominant_trait_name},
+\code{overlap_ratio} and \code{overlap_q}
+\item single_trait_support: the \code{\link[=single_trait_support]{single_trait_support()}} table of the
+single_trait programs
 \item memberships: the gated SNP x program memberships
 \item loadings, profiles: SNP and trait loadings of the high- and
 medium-confidence programs (\code{\link[=extract_program_loadings]{extract_program_loadings()}}), and

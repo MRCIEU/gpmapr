@@ -49,6 +49,11 @@
 #' @param annotate If `TRUE` (default), annotate the programs.
 #' @param mappings Optional [pathway_mappings()] result for pathway
 #'   enrichment, fetched when needed and not supplied.
+#' @param coloc_counts Optional named vector of each trait's number of coloc
+#'   groups in the GPMap, for the single-trait support test
+#'   ([single_trait_support()]). When the trait is given by id, counts not
+#'   supplied are fetched from the GPMap; for a trait object (such as a
+#'   simulation) they are not, and the test is `"untested"` without them.
 #' @param cores Cores for the replication refits. Defaults to half the
 #'   machine's physical cores; results do not depend on it.
 #' @param verbose Print progress messages.
@@ -57,7 +62,11 @@
 #'     \item trait: `id` and `name`
 #'     \item programs: one row per program of at least `min_module_size` SNPs,
 #'       ordered by [order_programs_by_confidence()], with `program_id`,
-#'       `trait_id` and `trait_name`
+#'       `trait_id` and `trait_name`, and for single_trait programs the
+#'       `single_trait_support` label with its `dominant_trait_name`,
+#'       `overlap_ratio` and `overlap_q`
+#'     \item single_trait_support: the [single_trait_support()] table of the
+#'       single_trait programs
 #'     \item memberships: the gated SNP x program memberships
 #'     \item loadings, profiles: SNP and trait loadings of the high- and
 #'       medium-confidence programs ([extract_program_loadings()]), and
@@ -89,6 +98,7 @@ decompose_trait <- function(trait,
                             duplicates = NULL,
                             annotate = TRUE,
                             mappings = NULL,
+                            coloc_counts = NULL,
                             cores = .default_cores(),
                             verbose = TRUE) {
   call <- match.call()
@@ -152,6 +162,23 @@ decompose_trait <- function(trait,
   programs$trait_id <- rep(target_id, nrow(programs))
   programs$trait_name <- rep(target_name, nrow(programs))
 
+  support <- NULL
+  if (any(as.character(programs$confidence_tier) %in% "single_trait")) {
+    if (verbose) message("Testing the single-trait programs' overlap with their dominant trait")
+    support <- tryCatch(
+      .single_trait_support_table(
+        fit, summary, target_id,
+        coanchor_ids = setdiff(as.character(keep_trait_ids), target_id),
+        coloc_counts = coloc_counts, fetch = isTRUE(input$from_id)
+      ),
+      error = function(e) {
+        if (verbose) message("Single-trait support not tested: ", conditionMessage(e))
+        return(NULL)
+      }
+    )
+  }
+  programs <- .attach_single_trait_support(programs, support)
+
   memberships <- summary$assigned
   if (!is.null(memberships) && nrow(memberships) > 0) {
     memberships <- memberships[memberships$program %in% programs$program, , drop = FALSE]
@@ -172,6 +199,7 @@ decompose_trait <- function(trait,
     profiles = extraction$profiles,
     extraction = extraction,
     annotation = annotation,
+    single_trait_support = if (is.null(support)) .empty_single_trait_support() else support,
     excluded = excluded,
     exclude_trait_ids = anchor_exclude,
     fit = fit,
@@ -247,13 +275,13 @@ summary.gpmap_decomposition <- function(object, ...) {
     if (is.null(id) || length(id) != 1) {
       stop("The trait object has no trait$id", call. = FALSE)
     }
-    return(list(object = x, id = as.character(id)))
+    return(list(object = x, id = as.character(id), from_id = FALSE))
   }
   if (length(x) != 1 || is.na(x)) {
     stop("trait must be one trait id or a trait object", call. = FALSE)
   }
   id <- as.character(x)
-  return(list(object = trait(id, include_associations = TRUE), id = id))
+  return(list(object = trait(id, include_associations = TRUE), id = id, from_id = TRUE))
 }
 
 

@@ -96,6 +96,41 @@
 }
 
 
+# The single_trait programs of one or more decompositions with their support
+# test (single_trait_support()): the dominant trait, its overlap with the
+# anchor against expectation, and the label.
+.report_single_trait_table <- function(decomps) {
+  if (inherits(decomps, "gpmap_decomposition")) {
+    decomps <- list(decomps)
+  }
+  rows <- lapply(decomps, function(d) {
+    s <- d$single_trait_support
+    if (is.null(s) || nrow(s) == 0) {
+      return(NULL)
+    }
+    label <- d$programs$program_label[match(s$program, d$programs$program)]
+    return(data.frame(
+      trait = d$trait$name,
+      program = ifelse(is.na(label), paste0("P", s$program), trimws(label)),
+      dominant_trait = .html_escape(ifelse(is.na(s$dominant_trait_name), "", s$dominant_trait_name)),
+      co_anchor = ifelse(s$coanchor, "yes", ""),
+      loci_shared = s$overlap_k,
+      expected = round(s$overlap_expected, 1),
+      ratio = round(s$overlap_ratio, 1),
+      overlap_q = signif(s$overlap_q, 2),
+      support = s$single_trait_support,
+      stringsAsFactors = FALSE
+    ))
+  })
+  out <- do.call(rbind, rows)
+  if (is.null(out)) {
+    return(data.frame())
+  }
+  rownames(out) <- NULL
+  return(out)
+}
+
+
 .report_cards_table <- function(d) {
   cards <- program_cards(d)
   if (nrow(cards) == 0) {
