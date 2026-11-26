@@ -197,8 +197,13 @@ if (is.null(x$family_enrichment)) {
 - **The profile sign is a direction.** Each trait is oriented to its own risk
   allele, so antagonism mirrors the profile (phi < 0). A `direction_check` of
   `conflict` is worth inspecting.
-- **Cutoffs are judgements.** The phi cutoffs follow factor-analysis
-  conventions, not calibration on genetic loadings.
+- **The phi cutoff is calibrated, but coarsely.** `phi_high` (`r s$phi_high`)
+  was chosen from replications of the same trait and simulations at the
+  uploads' scale (see the supplementary notes); many genuinely shared programs
+  still sit below it, at |phi| 0.4 to 0.6.
+- **The sign of phi can mislead for contrast programs.** A program whose SNP
+  loadings have mixed signs can be oriented either way, so read the direction
+  from `rg` or the lookups where they exist.
 - **`q_phi` can be optimistic.** The shuffle treats background traits as
   exchangeable, so near-duplicate traits make a match look rarer than it is.
 - **The lookup sees only the other trait's signal blocks.** The GPMap keeps an

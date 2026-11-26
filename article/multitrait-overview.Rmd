@@ -221,12 +221,16 @@ neither of them uses.
   direction. Each trait's SNPs are oriented to its own risk allele, so a
   module that raises trait A and lowers trait B appears in B's fit with every
   background trait mirrored: φ near −1 is an antagonistic program, near +1 a
-  concordant one.
-- **An effect size, not a test.** φ has no p-value. The cutoffs used (0.85
-  "fair similarity", 0.95 "equal"; Lorenzo-Seva & ten Berge, 2006) are
-  conventions from factor analysis, much as 0.1 / 0.3 / 0.5 are Cohen's
-  conventions for r. They were set for psychometric factors, not genetic
-  loadings, and are not calibrated here.
+  concordant one. The sign is only as reliable as each program's orientation:
+  a program whose SNP loadings have mixed signs is oriented arbitrarily, and
+  its φ sign can then be wrong while |φ| is right (Supplementary Note 4).
+- **An effect size first.** φ is read against cutoffs; a permutation p-value
+  that shuffles the background traits (`p_phi`, `q_phi`) is reported beside
+  it but does not set the tier. Tucker's conventions from factor analysis
+  (0.85 "fair similarity", 0.95 "equal"; Lorenzo-Seva & ten Berge, 2006) were
+  set for psychometric factors, so the default `phi_high` of 0.80 was instead
+  calibrated on genetic loadings, from replications of the same trait and
+  simulations at the scale of uploaded GWAS (Supplementary Note 4).
 
 #### `n_eff_traits` and `top_traits`: how many traits carry φ?
 
@@ -332,7 +336,7 @@ the locus measures (`n_loci_shared`, `n_eff_loci`, `alignment`,
 reported alongside to help read a link, but never change its tier.
 
 **Profile strength** (`profile_strength`): **strong** when
-|φ| ≥ `phi_high` (0.85), **moderate** when `phi_low` (0.70) ≤ |φ| < `phi_high`,
+|φ| ≥ `phi_high` (0.80), **moderate** when `phi_low` (0.70) ≤ |φ| < `phi_high`,
 **weak** otherwise.
 
 **Locus status** (`locus_status`) separates "could not check" from "checked
@@ -426,7 +430,7 @@ all before cross-trait comparison begins.
 
 | Parameter | Values | Meaning | Explanation |
 |---|---|---|---|
-| `phi_high` / `phi_low` | `0.85` / `0.70` | `profile_strength` cutoffs: strong / moderate | The main lever on which pairs link. Tucker's conventions, not calibrated on genetic loadings; the multi-trait vignette shows the distribution of \|φ\| they cut. |
+| `phi_high` / `phi_low` | `0.80` / `0.70` | `profile_strength` cutoffs: strong / moderate | The main lever on which pairs link. `phi_high` was calibrated on replications of the same trait and simulations at the uploads' scale (Supplementary Note 4); `phi_low` is a convention. |
 | `min_shared_loci` | `3` (default), `0` | Below it, `locus_status` is `too_few_loci` | Shared *high-confidence* loci. Every pair is still scored, reported and included in the BH correction. |
 | `min_eff_loci` | `5` | Below it, `locus_status` is `too_few_loci` | Stops a few loci with very large loadings from standing in for many. |
 | `min_alignment` | `0.5` | A testable pair needs it for `agree` | Corresponds to a congruence of about 0.71 on the shared loci. |

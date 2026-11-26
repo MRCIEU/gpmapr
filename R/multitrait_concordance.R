@@ -59,10 +59,16 @@
 #'   disagree.}
 #' }
 #' `linked` pairs are those of high or medium tier; [build_program_families()]
-#' groups them into families. The default cutoffs follow Tucker's conventions
-#' for factor similarity (0.85 "fair similarity", 0.95 "equal"); they are
-#' judgements, not calibrated tests. [profile_contributions()] names the
-#' background traits that carry each pair's \eqn{\phi}.
+#' groups them into families. `phi_high = 0.80` was calibrated on genetic
+#' loadings rather than taken from Tucker's conventions for factor similarity
+#' (0.85 "fair similarity", 0.95 "equal"): in replications of four traits
+#' (an uploaded GWAS against the GPMap's own GWAS of the same trait) every pair
+#' at \eqn{|\phi| \ge 0.75} was the same program, and in simulations at the
+#' uploads' scale lowering the cutoff from 0.85 to 0.80 raised recall from 0.11
+#' to 0.16 at about one false link in 50 replicates, with none under the null
+#' (see the supplementary notes in `article/`). `phi_low = 0.70` is unchanged.
+#' [profile_contributions()] names the background traits that carry each
+#' pair's \eqn{\phi}.
 #'
 #' **Locus permutation test.** For the locus axis, every pair is also scored by
 #' its loading-weighted concordance on the shared loci either program claims,
@@ -109,7 +115,7 @@
 #'   are left out of every profile comparison involving either trait. The
 #'   anchor traits themselves are always left out.
 #' @param phi_high,phi_low Profile-congruence cutoffs for the tiers. Default
-#'   `0.85` and `0.70`.
+#'   `0.80` and `0.70`.
 #' @param min_alignment Minimum locus `alignment` for a testable pair's loci
 #'   to `agree`. Defaults to `0.5`.
 #' @param min_eff_loci Minimum `n_eff_loci` for the loci to be testable; below
@@ -150,7 +156,7 @@ compare_program_pairs_loadings <- function(program_data,
                                            seed = 1,
                                            min_shared_loci = 3L,
                                            exclude_features = NULL,
-                                           phi_high = 0.85,
+                                           phi_high = 0.80,
                                            phi_low = 0.70,
                                            min_alignment = 0.5,
                                            min_eff_loci = 5,
@@ -298,7 +304,7 @@ compare_program_pairs_loadings <- function(program_data,
 #' @return `out` with `profile_strength`, `locus_status`, `tier` and `linked`
 #'   (re)set.
 #' @export
-assign_link_tiers <- function(out, phi_high = 0.85, phi_low = 0.70,
+assign_link_tiers <- function(out, phi_high = 0.80, phi_low = 0.70,
                               min_shared_loci = 3L, min_eff_loci = 5,
                               min_alignment = 0.5, fdr_threshold = 0.05) {
   phi <- abs(out$phi_traits)

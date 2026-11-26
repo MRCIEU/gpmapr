@@ -36,7 +36,7 @@ params:
   snp_overlap: !r c(0, 0.1, 0.25, 0.5, 1.0)
   driver_overlap: !r c(0, 0.25, 0.5, 0.75, 1.0)
   # --- linking, at the defaults of compare_program_pairs_loadings() ---------
-  phi_high: 0.85
+  phi_high: 0.80
   phi_low: 0.70
   min_alignment: 0.5
   min_eff_loci: 5
@@ -1154,10 +1154,11 @@ if (!is.null(recommended)) {
 **How to read it.** The recommendation is only as good as its negatives.
 Compare the recommended heatmap with the one in Q2: the cells that gain
 recall are the overlaps the current cutoffs are too strict for. A
-recommended `phi_high` well below the Tucker conventions behind the current
-0.85 is a statement about these simulated negatives, which are easy (see
-Notes); treat it as the least strict cutoff that could be justified, not the
-one to adopt unexamined.
+recommended `phi_high` well below the current 0.80 is a statement about these
+simulated negatives, which are easy (see Notes); treat it as the least strict
+cutoff that could be justified, not the one to adopt unexamined. The 0.80
+default was set from these simulations at the uploads' scale together with
+replications on real data (see the supplementary notes in `article/`).
 
 ## Notes
 

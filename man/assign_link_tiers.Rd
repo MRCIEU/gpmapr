@@ -6,7 +6,7 @@
 \usage{
 assign_link_tiers(
   out,
-  phi_high = 0.85,
+  phi_high = 0.8,
   phi_low = 0.7,
   min_shared_loci = 3L,
   min_eff_loci = 5,

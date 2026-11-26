@@ -26,6 +26,10 @@ test_that("gpmap_settings defaults match the function formals", {
     expect_equal(s[[key]], eval(link[[key]]), label = paste("gpmap_settings()$", key))
   }
   expect_false(s$mutual_best)
+  # The calibrated cutoff (supplementary notes), shared by the tiering function.
+  expect_equal(s$phi_high, 0.80)
+  expect_equal(s$phi_low, 0.70)
+  expect_equal(eval(formals(assign_link_tiers)$phi_high), 0.80)
 })
 
 test_that("gpmap_settings takes overrides as arguments or lists and rejects unknown keys", {

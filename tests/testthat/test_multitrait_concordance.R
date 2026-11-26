@@ -429,7 +429,7 @@ test_that("module_rg recovers the planted direction with a CI", {
 
 test_that("tiers follow profile strength x locus status", {
   pairs <- data.frame(
-    phi_traits = c(0.9, 0.9, 0.9, -0.8, -0.8, -0.8, 0.3, 0.3),
+    phi_traits = c(0.9, 0.9, 0.9, -0.75, -0.75, -0.75, 0.3, 0.3),
     n_loci_shared = c(10, 2, 10, 10, 2, 10, 10, 10),
     n_eff_loci = c(8, 2, 8, 8, 2, 4, 8, 8),
     alignment = c(0.9, 0.9, 0.1, 0.9, 0.9, 0.9, 0.9, 0.9),

@@ -11,7 +11,7 @@ compare_program_pairs_loadings(
   seed = 1,
   min_shared_loci = 3L,
   exclude_features = NULL,
-  phi_high = 0.85,
+  phi_high = 0.8,
   phi_low = 0.7,
   min_alignment = 0.5,
   min_eff_loci = 5,
@@ -43,7 +43,7 @@ are left out of every profile comparison involving either trait. The
 anchor traits themselves are always left out.}
 
 \item{phi_high, phi_low}{Profile-congruence cutoffs for the tiers. Default
-\code{0.85} and \code{0.70}.}
+\code{0.80} and \code{0.70}.}
 
 \item{min_alignment}{Minimum locus \code{alignment} for a testable pair's loci
 to \code{agree}. Defaults to \code{0.5}.}
@@ -145,10 +145,16 @@ pleiotropic loci).}
 disagree.}
 }
 \code{linked} pairs are those of high or medium tier; \code{\link[=build_program_families]{build_program_families()}}
-groups them into families. The default cutoffs follow Tucker's conventions
-for factor similarity (0.85 "fair similarity", 0.95 "equal"); they are
-judgements, not calibrated tests. \code{\link[=profile_contributions]{profile_contributions()}} names the
-background traits that carry each pair's \eqn{\phi}.
+groups them into families. \code{phi_high = 0.80} was calibrated on genetic
+loadings rather than taken from Tucker's conventions for factor similarity
+(0.85 "fair similarity", 0.95 "equal"): in replications of four traits
+(an uploaded GWAS against the GPMap's own GWAS of the same trait) every pair
+at \eqn{|\phi| \ge 0.75} was the same program, and in simulations at the
+uploads' scale lowering the cutoff from 0.85 to 0.80 raised recall from 0.11
+to 0.16 at about one false link in 50 replicates, with none under the null
+(see the supplementary notes in \verb{article/}). \code{phi_low = 0.70} is unchanged.
+\code{\link[=profile_contributions]{profile_contributions()}} names the background traits that carry each
+pair's \eqn{\phi}.
 
 \strong{Locus permutation test.} For the locus axis, every pair is also scored by
 its loading-weighted concordance on the shared loci either program claims,

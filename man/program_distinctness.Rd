@@ -33,8 +33,8 @@ loadings (\code{F_pm}).
 }
 Loadings are weighted by their confidence, \eqn{w(\mathrm{lfsr})}, as in
 \code{\link[=compare_program_pairs_loadings]{compare_program_pairs_loadings()}}, so the values sit on the same scale as
-the cross-trait link tiers (Tucker's conventions: 0.85 fair similarity, 0.95
-equal).
+the cross-trait link tiers (\code{phi_high} 0.80 by default; Tucker's conventions
+call 0.85 fair similarity and 0.95 equal).
 
 \code{effective_rank} summarises the whole set: the exponential of the entropy
 of the normalised eigenvalues of the programs' Gram matrix, whose entries

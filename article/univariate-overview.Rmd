@@ -718,19 +718,20 @@ loading-weighted concordance passes (BH across all pairs), and `disagree`
 when either fails.
 
 **Tiers.** The two are combined: a strong profile (\(\lvert\phi\rvert \ge
-0.85\)) is **high** when the loci agree, **medium** when there are too few
+0.80\)) is **high** when the loci agree, **medium** when there are too few
 loci to check, and **low** when the loci disagree; a moderate profile
-(\(0.70 \le \lvert\phi\rvert < 0.85\)) is medium only when the loci
+(\(0.70 \le \lvert\phi\rvert < 0.80\)) is medium only when the loci
 agree. The full table, and what each measure checks, is in
 [Multi-trait EBMF program correspondence](multitrait-overview.html).
 
 High and medium pairs are **links**; links are grouped into multi-trait
 **families** by community detection, and each family's SNPs, pooled per
 trait, are annotated with trait categories, tissues and pathways as in
-Step 5, so that agreement across traits is independent support. The cutoffs
-follow Tucker's conventions for factor similarity (0.85 "fair similarity",
-0.95 "equal"), which were set for psychometric factors, not genetic loadings,
-so they are parameters to tune against the observed distributions. A link's
+Step 5, so that agreement across traits is independent support. Tucker's
+conventions for factor similarity (0.85 "fair similarity", 0.95 "equal") were
+set for psychometric factors, not genetic loadings, so `phi_high` (0.80) was
+calibrated on replications of the same trait and simulations at the scale of
+uploaded GWAS (Supplementary Note 4); `phi_low` (0.70) remains a convention. A link's
 direction is the sign of \(\phi\); where enough loci are shared,
 `module_rg()`, the correlation of the two traits' own allele effects across
 the program's loci, checks it (`direction_check`) without changing the tier.

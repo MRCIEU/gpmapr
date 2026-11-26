@@ -413,11 +413,12 @@ The two are combined into a tier:
 | **low** | weak | agree | **shared loci with different biology** -- typical of large pleiotropic loci that every lipid or glycaemic program touches |
 | **none** | anything else | | including a moderate profile whose loci disagree |
 
-High and medium pairs are **links** and form the families of Step 4. The φ
-cutoffs follow Tucker's conventions for factor similarity (0.85 "fair
-similarity", 0.95 "equal"; Lorenzo-Seva & ten Berge, 2006), applied to
-genetic loadings they were not calibrated on: they are parameters of this
-vignette (`phi_high`, `phi_low`, `min_shared_loci`, `min_eff_loci`,
+High and medium pairs are **links** and form the families of Step 4. The
+default `phi_high` of 0.80 sits just below Tucker's "fair similarity" (0.85;
+Lorenzo-Seva & ten Berge, 2006): it was calibrated on genetic loadings, from
+replications of the same trait and simulations at the scale of uploaded GWAS
+(see the supplementary notes in `article/`). The cutoffs are parameters of
+this vignette (`phi_high`, `phi_low`, `min_shared_loci`, `min_eff_loci`,
 `min_alignment`, `fdr_threshold`).
 
 The **direction** of a link is the sign of `phi_traits`
@@ -642,8 +643,14 @@ if (nrow(biology) > 0) {
   own risk allele, so antagonism mirrors the profile (\(\phi < 0\)). `rg`, from
   the traits' own allele effects, checks it where enough loci are shared; a
   `direction_check` of `conflict` is worth inspecting.
-- **Cutoffs are judgements.** 0.85 and 0.70 come from factor-analysis
-  conventions, not from calibration on genetic loadings.
+- **Cutoffs are coarse.** `phi_high` (0.80) was calibrated on replications
+  and simulations, but many genuinely shared programs still sit at
+  \(|\phi|\) 0.4 to 0.6, below any cutoff that keeps false links rare;
+  `phi_low` (0.70) is a convention.
+- **The profile sign can flip for contrast programs.** A program whose SNP
+  loadings have mixed signs is oriented arbitrarily, so its \(\phi\) sign
+  can be wrong even when \(|\phi|\) is right; prefer `rg` for the direction
+  of such programs.
 - **Sample overlap is not corrected.** When the two target traits come from the
   same cohort, their effect estimates share participants, which biases `rg`
   away from the null. Treat rg magnitudes from same-cohort pairs as optimistic.
