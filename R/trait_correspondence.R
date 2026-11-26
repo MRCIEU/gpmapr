@@ -11,6 +11,32 @@
 #' tissues and pathways ([enrich_snp_set()], [enrich_snp_set_pathways()]),
 #' which play no part in forming the links.
 #'
+#' **Evidence beside the tiers.** Two more tests are reported for every scored
+#' pair and never change a tier: `p_phi` / `q_phi`, a permutation test of
+#' `phi_traits` that shuffles the background traits (see
+#' [compare_program_pairs_loadings()]), and the summary-statistic lookup
+#' (`lookup = TRUE`). The lookup asks whether a program's SNPs move the other
+#' trait more than the anchor's other loci do: the other trait's z-score is
+#' looked up at the program's high-confidence SNPs, on the anchor's risk
+#' allele, and the loading-weighted score
+#' \eqn{\sum_l f(l) z(l) / \sqrt{\sum_l f(l)^2}} (with the program's
+#' sign-oriented SNP loadings \eqn{f}, as for `phi_traits`) is compared with
+#' the score at random same-size sets of the anchor's other loci, keeping the
+#' loadings (`n_perm` sets; a two-sided p-value, BH-adjusted across every
+#' program and other trait). Its sign is the program's direction in the other
+#' trait, so it can be read against the sign of `phi_traits`. It is run in both
+#' directions: `lookup_ab_*` looks up program a's SNPs in trait b and
+#' `lookup_ba_*` program b's in trait a, each with the number of SNPs looked up
+#' (`n`), `score`, `p` and `q`.
+#'
+#' The summary statistics are the ones the GPMap processed from each uploaded
+#' GWAS (downloaded once per session; GRCh38, the GPMap's alleles). They cover
+#' the LD blocks where the upload has a signal, so a program is looked up only
+#' at its loci in the other trait's blocks, and the null is drawn from the
+#' anchor's loci in the same blocks; palindromic SNPs are left out, and a test
+#' needs at least 3 SNPs. GPMap traits that are not uploads have no summary
+#' statistics, so their lookups are `NA` (`x$lookup` says why).
+#'
 #' The result can be printed, plotted ([plot_families()] and friends),
 #' queried ([links()], [families()], [family_loci()], [programs()],
 #' [annotation()], [excluded()]), re-tiered at other cutoffs without
@@ -40,6 +66,9 @@
 #' @param exclude_trait_ids Named list, keyed by trait id, of further trait
 #'   ids to remove as that anchor's proxies. For a trait given as a
 #'   decomposition, they are only left out of its profile comparisons.
+#' @param lookup If `TRUE` (default), run the summary-statistic lookup between
+#'   the uploaded GWASes, which downloads each upload's summary statistics
+#'   from the GPMap.
 #' @return An object of class `gpmap_correspondence`, a list with:
 #'   \itemize{
 #'     \item traits: one row per trait (`trait_id`, `trait_name`,
@@ -47,8 +76,15 @@
 #'     \item trait_pairs: one row per trait pair with the loci the two traits
 #'       share, program pairs by tier and links by direction
 #'     \item pairs: every scored program pair, with its [module_rg()]
-#'       estimate and the background traits carrying its profile match
-#'       (`top_traits`, [profile_contributions()]); [links()] filters it
+#'       estimate, the background traits carrying its profile match
+#'       (`top_traits`, [profile_contributions()]), `p_phi` and `q_phi`, and
+#'       the lookup in both directions (`lookup_ab_n`, `lookup_ab_score`,
+#'       `lookup_ab_p`, `lookup_ab_q` and the same for `lookup_ba_`); [links()]
+#'       filters it
+#'     \item lookup: one row per program and other trait (`program_id`,
+#'       `trait_id`, `partner_trait_id`, `n_snps` looked up of the program's
+#'       `n_members`, `n_pool` other loci for the null, `score`, `p`, `q` and
+#'       the `reason` a test was not run)
 #'     \item families, nodes, family_loci, graph, modularity, n_unlinked: see
 #'       [build_program_families()]
 #'     \item loci: every program locus on GPMap's shared locus numbering
@@ -71,6 +107,7 @@ trait_correspondence <- function(traits,
                                  proxies = TRUE,
                                  proxy_trait_ids = NULL,
                                  exclude_trait_ids = NULL,
+                                 lookup = TRUE,
                                  remove_duplicates = TRUE,
                                  duplicates = NULL,
                                  annotate = TRUE,
@@ -150,6 +187,12 @@ trait_correspondence <- function(traits,
     min_eff_loci = settings$min_eff_loci,
     coloc_groups = lapply(decomps, function(d) return(d$coloc_groups))
   )
+  scored$lookup <- if (isTRUE(lookup)) {
+    if (verbose) message("Looking programs up in the other traits' summary statistics")
+    .summary_stat_lookup(decomps, n_perm = settings$n_perm, seed = settings$seed, verbose = verbose)
+  } else {
+    .empty_lookup()
+  }
   out <- .assemble_correspondence(scored, decomps, settings, annotate = annotate, rescore_rg = FALSE)
   out$call <- call
   return(out)
@@ -364,6 +407,7 @@ summary.gpmap_correspondence <- function(object, ...) {
   } else {
     pairs$top_traits <- rep(NA_character_, nrow(pairs))
   }
+  pairs <- .join_lookup(pairs, scored$lookup)
   pairs$trait_name_a <- unname(trait_names[as.character(pairs$trait_id_a)])
   pairs$trait_name_b <- unname(trait_names[as.character(pairs$trait_id_b)])
 
@@ -405,6 +449,7 @@ summary.gpmap_correspondence <- function(object, ...) {
     n_unlinked = families$n_unlinked,
     loci = loci,
     family_enrichment = family_enrichment,
+    lookup = if (is.null(scored$lookup)) .empty_lookup() else scored$lookup,
     q_floor = q_floor,
     scored = scored,
     bridges = scored$bridges,
@@ -415,6 +460,27 @@ summary.gpmap_correspondence <- function(object, ...) {
     created = Sys.time()
   )
   return(structure(out, class = "gpmap_correspondence"))
+}
+
+
+# The lookup of each pair in both directions: program a's SNPs in trait b
+# (lookup_ab_*) and program b's in trait a (lookup_ba_*). A result from before
+# the lookup existed gets NA columns.
+.join_lookup <- function(pairs, lookup) {
+  if (is.null(lookup)) {
+    lookup <- .empty_lookup()
+  }
+  key <- paste(lookup$program_id, lookup$partner_trait_id, sep = "\r")
+  for (dir in c("ab", "ba")) {
+    from <- if (dir == "ab") pairs$program_id_a else pairs$program_id_b
+    to <- if (dir == "ab") pairs$trait_id_b else pairs$trait_id_a
+    i <- match(paste(as.character(from), as.character(to), sep = "\r"), key)
+    pairs[[paste0("lookup_", dir, "_n")]] <- lookup$n_snps[i]
+    pairs[[paste0("lookup_", dir, "_score")]] <- lookup$score[i]
+    pairs[[paste0("lookup_", dir, "_p")]] <- lookup$p[i]
+    pairs[[paste0("lookup_", dir, "_q")]] <- lookup$q[i]
+  }
+  return(pairs)
 }
 
 

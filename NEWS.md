@@ -8,6 +8,11 @@
   `plot()` methods, accessors (`programs()`, `links()`, `families()`,
   `family_loci()`, `annotation()`, `excluded()`) and `program_cards()`;
   `relink()` re-tiers a correspondence at other cutoffs without rescoring.
+* `trait_correspondence()` reports two more tests beside the link tiers,
+  which never change a tier: `p_phi` / `q_phi`, a permutation test of the
+  profile congruence, and a summary-statistic lookup of each program's SNPs in
+  the other uploaded GWASes (`lookup_ab_*`, `lookup_ba_*`, and `x$lookup`).
+  `links()` and the correspondence report show both.
 * `get_gwas(include_summary_stats = TRUE)` works again: the API now serves the
   summary statistics file itself rather than a link to it. The file is
   downloaded once per session.

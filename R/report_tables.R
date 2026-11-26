@@ -130,6 +130,9 @@
     tier = l$tier,
     profile_strength = l$profile_strength,
     phi_traits = num("phi_traits", 3),
+    q_phi = num("q_phi", 2, signif),
+    lookup_a_in_b = .report_lookup_label(l, "ab"),
+    lookup_b_in_a = .report_lookup_label(l, "ba"),
     n_eff_traits = num("n_eff_traits", 1),
     top_traits = .html_escape(ifelse(is.na(l$top_traits), "", l$top_traits)),
     locus_status = l$locus_status,
@@ -146,6 +149,25 @@
     ),
     direction_check = ifelse(is.na(l$direction_check), "", l$direction_check),
     stringsAsFactors = FALSE
+  ))
+}
+
+
+# "score (q, n SNPs)" of the lookup in one direction ("ab": program a's SNPs
+# in trait b); "n SNPs" alone when too few SNPs were looked up, and empty when
+# there was no lookup.
+.report_lookup_label <- function(l, dir) {
+  col <- function(stat) {
+    name <- paste0("lookup_", dir, "_", stat)
+    return(if (name %in% names(l)) l[[name]] else rep(NA, nrow(l)))
+  }
+  n <- col("n")
+  score <- col("score")
+  q <- col("q")
+  return(ifelse(
+    is.finite(score),
+    sprintf("%.2f (q %s, %d SNPs)", score, signif(q, 2), as.integer(n)),
+    ifelse(is.finite(n), sprintf("%d SNPs", as.integer(n)), "")
   ))
 }
 

@@ -18,7 +18,8 @@
 #'   trait-subsample refits behind the reported `replication` column (it does
 #'   not change a program's tier): see [summarise_ebmf_programs()].}
 #'   \item{Cross-trait links}{`n_perm`, the permutation replicates of the locus
-#'   test, and the tier cutoffs `phi_high`, `phi_low`, `min_shared_loci`,
+#'   test (and of the profile permutation test and summary-statistic lookup
+#'   reported beside it), and the tier cutoffs `phi_high`, `phi_low`, `min_shared_loci`,
 #'   `min_eff_loci`, `min_alignment` and `fdr_threshold`: see
 #'   [compare_program_pairs_loadings()]. Every permutation p-value is at least
 #'   `1 / (n_perm + 1)` and is corrected across every scored pair, so the more

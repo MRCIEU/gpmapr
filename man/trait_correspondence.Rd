@@ -10,6 +10,7 @@ trait_correspondence(
   proxies = TRUE,
   proxy_trait_ids = NULL,
   exclude_trait_ids = NULL,
+  lookup = TRUE,
   remove_duplicates = TRUE,
   duplicates = NULL,
   annotate = TRUE,
@@ -34,6 +35,10 @@ GUID, of the GPMap trait id it measures (see \code{\link[=decompose_trait]{decom
 \item{exclude_trait_ids}{Named list, keyed by trait id, of further trait
 ids to remove as that anchor's proxies. For a trait given as a
 decomposition, they are only left out of its profile comparisons.}
+
+\item{lookup}{If \code{TRUE} (default), run the summary-statistic lookup between
+the uploaded GWASes, which downloads each upload's summary statistics
+from the GPMap.}
 }
 \value{
 An object of class \code{gpmap_correspondence}, a list with:
@@ -43,8 +48,15 @@ An object of class \code{gpmap_correspondence}, a list with:
 \item trait_pairs: one row per trait pair with the loci the two traits
 share, program pairs by tier and links by direction
 \item pairs: every scored program pair, with its \code{\link[=module_rg]{module_rg()}}
-estimate and the background traits carrying its profile match
-(\code{top_traits}, \code{\link[=profile_contributions]{profile_contributions()}}); \code{\link[=links]{links()}} filters it
+estimate, the background traits carrying its profile match
+(\code{top_traits}, \code{\link[=profile_contributions]{profile_contributions()}}), \code{p_phi} and \code{q_phi}, and
+the lookup in both directions (\code{lookup_ab_n}, \code{lookup_ab_score},
+\code{lookup_ab_p}, \code{lookup_ab_q} and the same for \code{lookup_ba_}); \code{\link[=links]{links()}}
+filters it
+\item lookup: one row per program and other trait (\code{program_id},
+\code{trait_id}, \code{partner_trait_id}, \code{n_snps} looked up of the program's
+\code{n_members}, \code{n_pool} other loci for the null, \code{score}, \code{p}, \code{q} and
+the \code{reason} a test was not run)
 \item families, nodes, family_loci, graph, modularity, n_unlinked: see
 \code{\link[=build_program_families]{build_program_families()}}
 \item loci: every program locus on GPMap's shared locus numbering
@@ -67,6 +79,32 @@ grouped into multi-trait families (\code{\link[=build_program_families]{build_pr
 each family's SNPs are also enriched per trait for trait categories,
 tissues and pathways (\code{\link[=enrich_snp_set]{enrich_snp_set()}}, \code{\link[=enrich_snp_set_pathways]{enrich_snp_set_pathways()}}),
 which play no part in forming the links.
+
+\strong{Evidence beside the tiers.} Two more tests are reported for every scored
+pair and never change a tier: \code{p_phi} / \code{q_phi}, a permutation test of
+\code{phi_traits} that shuffles the background traits (see
+\code{\link[=compare_program_pairs_loadings]{compare_program_pairs_loadings()}}), and the summary-statistic lookup
+(\code{lookup = TRUE}). The lookup asks whether a program's SNPs move the other
+trait more than the anchor's other loci do: the other trait's z-score is
+looked up at the program's high-confidence SNPs, on the anchor's risk
+allele, and the loading-weighted score
+\eqn{\sum_l f(l) z(l) / \sqrt{\sum_l f(l)^2}} (with the program's
+sign-oriented SNP loadings \eqn{f}, as for \code{phi_traits}) is compared with
+the score at random same-size sets of the anchor's other loci, keeping the
+loadings (\code{n_perm} sets; a two-sided p-value, BH-adjusted across every
+program and other trait). Its sign is the program's direction in the other
+trait, so it can be read against the sign of \code{phi_traits}. It is run in both
+directions: \verb{lookup_ab_*} looks up program a's SNPs in trait b and
+\verb{lookup_ba_*} program b's in trait a, each with the number of SNPs looked up
+(\code{n}), \code{score}, \code{p} and \code{q}.
+
+The summary statistics are the ones the GPMap processed from each uploaded
+GWAS (downloaded once per session; GRCh38, the GPMap's alleles). They cover
+the LD blocks where the upload has a signal, so a program is looked up only
+at its loci in the other trait's blocks, and the null is drawn from the
+anchor's loci in the same blocks; palindromic SNPs are left out, and a test
+needs at least 3 SNPs. GPMap traits that are not uploads have no summary
+statistics, so their lookups are \code{NA} (\code{x$lookup} says why).
 
 The result can be printed, plotted (\code{\link[=plot_families]{plot_families()}} and friends),
 queried (\code{\link[=links]{links()}}, \code{\link[=families]{families()}}, \code{\link[=family_loci]{family_loci()}}, \code{\link[=programs]{programs()}},

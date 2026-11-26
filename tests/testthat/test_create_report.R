@@ -48,3 +48,15 @@ test_that("create_report writes to a temporary file by default", {
   expect_true(startsWith(normalizePath(f), normalizePath(tempdir())))
   unlink(f)
 })
+
+
+test_that("the report writes each lookup as score (q, SNPs)", {
+  l <- data.frame(
+    lookup_ab_n = c(5L, 2L, NA), lookup_ab_score = c(2.345, NA, NA), lookup_ab_q = c(0.01234, NA, NA)
+  )
+  expect_equal(
+    gpmapr:::.report_lookup_label(l, "ab"),
+    c("2.35 (q 0.012, 5 SNPs)", "2 SNPs", "")
+  )
+  expect_equal(gpmapr:::.report_lookup_label(l, "ba"), c("", "", ""))
+})

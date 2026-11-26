@@ -19,9 +19,11 @@ every scored pair.}
 }
 \value{
 A data.frame, one row per program pair: the scores and tiers of
-\code{\link[=compare_program_pairs_loadings]{compare_program_pairs_loadings()}}, the \code{\link[=module_rg]{module_rg()}} estimate and
-\code{direction_check}, \code{top_traits} (\code{\link[=profile_contributions]{profile_contributions()}}), and
-\code{label_a}, \code{label_b}.
+\code{\link[=compare_program_pairs_loadings]{compare_program_pairs_loadings()}} (with \code{q_phi}, the permutation q-value
+of \code{phi_traits}), the summary-statistic lookup in both directions
+(\verb{lookup_ab_*}, \verb{lookup_ba_*}: see \code{\link[=trait_correspondence]{trait_correspondence()}}), the
+\code{\link[=module_rg]{module_rg()}} estimate and \code{direction_check}, \code{top_traits}
+(\code{\link[=profile_contributions]{profile_contributions()}}), and \code{label_a}, \code{label_b}.
 }
 \description{
 The scored program pairs of a \code{\link[=trait_correspondence]{trait_correspondence()}} result,

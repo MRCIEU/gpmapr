@@ -104,6 +104,16 @@ programs the shared loci cover. `rg` (with its 95% interval) is the
 correlation of the two traits' own allele effects across the programs' loci;
 `direction_check` says whether it agrees with the profile direction.
 
+Two more tests sit beside the tiers and never change one. `q_phi` is a
+permutation q-value for phi: is the profile match larger than when the
+background traits are shuffled? `lookup_a_in_b` looks the first program's
+SNPs up in the second trait's summary statistics (and `lookup_b_in_a` the
+reverse), on the first trait's risk alleles: a loading-weighted z-score,
+tested against random sets of the first trait's other loci, with its q-value
+and the number of SNPs looked up. A lookup that agrees in sign with phi and
+has a small q is evidence from the GWAS themselves that the program's SNPs
+also move the other trait.
+
 ```{r results = "asis"}
 if (nrow(links_table) == 0) {
   cat("No program pair reached the low tier.\n\n")
@@ -189,6 +199,15 @@ if (is.null(x$family_enrichment)) {
   `conflict` is worth inspecting.
 - **Cutoffs are judgements.** The phi cutoffs follow factor-analysis
   conventions, not calibration on genetic loadings.
+- **`q_phi` can be optimistic.** The shuffle treats background traits as
+  exchangeable, so near-duplicate traits make a match look rarer than it is.
+- **The lookup sees only the other trait's signal blocks.** The GPMap keeps an
+  upload's summary statistics in the LD blocks where it has a signal, so a
+  program is looked up only at its loci in those blocks (often a few SNPs),
+  and the null is drawn from the same blocks. Traits that are not uploads are
+  not looked up. Because the null is the first trait's other loci, a genetic
+  correlation or sample overlap that touches every locus alike does not make
+  a program stand out; one that is stronger at the program's loci does.
 - **Sample overlap and winner's curse are not corrected.** Same-cohort traits
   bias `rg` away from zero, and shared loci are selected by both traits.
 

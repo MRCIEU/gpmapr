@@ -34,7 +34,8 @@ The settings fall into four groups:
 trait-subsample refits behind the reported \code{replication} column (it does
 not change a program's tier): see \code{\link[=summarise_ebmf_programs]{summarise_ebmf_programs()}}.}
 \item{Cross-trait links}{\code{n_perm}, the permutation replicates of the locus
-test, and the tier cutoffs \code{phi_high}, \code{phi_low}, \code{min_shared_loci},
+test (and of the profile permutation test and summary-statistic lookup
+reported beside it), and the tier cutoffs \code{phi_high}, \code{phi_low}, \code{min_shared_loci},
 \code{min_eff_loci}, \code{min_alignment} and \code{fdr_threshold}: see
 \code{\link[=compare_program_pairs_loadings]{compare_program_pairs_loadings()}}. Every permutation p-value is at least
 \code{1 / (n_perm + 1)} and is corrected across every scored pair, so the more

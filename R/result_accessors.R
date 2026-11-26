@@ -48,9 +48,11 @@ programs.gpmap_correspondence <- function(x, tiers = c("high", "medium"), ...) {
 #'   every scored pair.
 #' @param ... Unused.
 #' @return A data.frame, one row per program pair: the scores and tiers of
-#'   [compare_program_pairs_loadings()], the [module_rg()] estimate and
-#'   `direction_check`, `top_traits` ([profile_contributions()]), and
-#'   `label_a`, `label_b`.
+#'   [compare_program_pairs_loadings()] (with `q_phi`, the permutation q-value
+#'   of `phi_traits`), the summary-statistic lookup in both directions
+#'   (`lookup_ab_*`, `lookup_ba_*`: see [trait_correspondence()]), the
+#'   [module_rg()] estimate and `direction_check`, `top_traits`
+#'   ([profile_contributions()]), and `label_a`, `label_b`.
 #' @concept trait decomposition
 #' @export
 links <- function(x, ...) {
@@ -69,7 +71,11 @@ links.gpmap_correspondence <- function(x, tiers = c("high", "medium"), ...) {
   p <- p[order(match(p$tier, tier_levels), -abs(p$phi_traits)), , drop = FALSE]
   p$label_a <- .program_display_label(p$program_id_a, p$trait_name_a)
   p$label_b <- .program_display_label(p$program_id_b, p$trait_name_b)
-  front <- c("label_a", "label_b", "tier", "profile_strength", "locus_status", "phi_traits")
+  front <- c(
+    "label_a", "label_b", "tier", "profile_strength", "locus_status", "phi_traits", "q_phi",
+    "lookup_ab_score", "lookup_ab_q", "lookup_ba_score", "lookup_ba_q"
+  )
+  front <- intersect(front, names(p))
   p <- p[, c(front, setdiff(names(p), front)), drop = FALSE]
   rownames(p) <- NULL
   return(p)

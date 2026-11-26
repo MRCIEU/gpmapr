@@ -21,6 +21,23 @@ test_that("trait_correspondence returns classed tables at every level", {
   expect_equal(nrow(excluded(x)), 0L)
 })
 
+test_that("phi p-values and the lookup are reported beside the tiers", {
+  x <- simulated_correspondence()
+  cols <- c("p_phi", "q_phi", paste0("lookup_", rep(c("ab", "ba"), each = 4), "_", c("n", "score", "p", "q")))
+  expect_true(all(cols %in% names(x$pairs)))
+  has_phi <- is.finite(x$pairs$phi_traits)
+  expect_true(all(x$pairs$p_phi[has_phi] >= 1 / (x$settings$n_perm + 1)))
+  expect_equal(x$pairs$q_phi[has_phi], stats::p.adjust(x$pairs$p_phi[has_phi], "BH"))
+  # The simulated traits are not uploads, so nothing is looked up, and the lookup table says why.
+  expect_true(nrow(x$lookup) > 0)
+  expect_true(all(x$lookup$reason == "no GPMap summary statistics for both traits"))
+  expect_true(all(is.na(x$pairs$lookup_ab_score)))
+  expect_equal(names(links(x))[7:11], c("q_phi", "lookup_ab_score", "lookup_ab_q", "lookup_ba_score", "lookup_ba_q"))
+  y <- relink(x, list(phi_high = 0.9))
+  expect_identical(y$pairs$p_phi, x$pairs$p_phi)
+  expect_identical(y$lookup, x$lookup)
+})
+
 test_that("links() filters and labels the scored pairs", {
   x <- simulated_correspondence()
   l <- links(x)
