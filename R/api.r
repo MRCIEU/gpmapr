@@ -700,24 +700,35 @@ get_gwas_api <- function(gwas_id, include_summary_stats = FALSE, include_associa
 }
 
 #' @title Get a GWAS Summary Stats API
-#' @description Get a GWAS summary stats from the API
+#' @description Get a GWAS summary stats from the API: the summary statistics the GPMap processed from the
+#' upload (`SNP`, `CHR`, `BP`, `EA`, `OA`, `EAF`, `Z`, `BETA`, `SE`, `P`, `IMPUTED`, `LBF_1`), in the LD blocks
+#' where the upload has a signal, on GRCh38 and the GPMap's alleles.
 #' @param gwas_id The ID of the GWAS
-#' @return A list containing the GWAS summary stats
+#' @return A dataframe containing the GWAS summary stats
 #' @noRd
 get_gwas_summary_stats_api <- function(gwas_id) {
+  return(readr::read_tsv(.gwas_summary_stats_file(gwas_id), show_col_types = FALSE))
+}
+
+# Path of an upload's summary statistics file, downloaded once per session into tempdir(). The API serves
+# the gzipped file itself; an older API answered with JSON holding a link to the file, which is followed.
+# The download goes to a temporary name first, so an interrupted one is not reused.
+.gwas_summary_stats_file <- function(gwas_id) {
+  path <- file.path(tempdir(), paste0("gpmapr_gwas_summary_stats_", gwas_id, ".tsv.gz"))
+  if (file.exists(path)) {
+    return(path)
+  }
   url <- paste0(getOption("gpmap_url"), "/v1/gwas/", gwas_id, "/summary-stats")
-  summary_stats <- api_get(url, httr::timeout(timeout_seconds))
-  summary_stats <- httr::content(summary_stats, "text", encoding = "UTF-8")
-  summary_stats_url <- jsonlite::fromJSON(summary_stats)
-
-  temp_file <- file.path(tempdir(), paste0("gwas_summary_stats_", gwas_id, ".tsv.gz"))
-  response <- api_get(summary_stats_url, httr::timeout(timeout_seconds))
-  writeBin(httr::content(response, "raw"), temp_file)
-
-  summary_stats_df <- readr::read_tsv(temp_file, show_col_types = FALSE)
-  unlink(temp_file)
-
-  return(summary_stats_df)
+  response <- api_get(url, httr::timeout(timeout_seconds))
+  content_type <- httr::headers(response)[["content-type"]]
+  if (!is.null(content_type) && grepl("json", content_type, fixed = TRUE)) {
+    link <- jsonlite::fromJSON(httr::content(response, "text", encoding = "UTF-8"))
+    response <- api_get(link, httr::timeout(timeout_seconds))
+  }
+  partial <- paste0(path, ".part")
+  writeBin(httr::content(response, "raw"), partial)
+  file.rename(partial, path)
+  return(path)
 }
 
 #' @title Upload a GWAS to the API

@@ -8,6 +8,9 @@
   `plot()` methods, accessors (`programs()`, `links()`, `families()`,
   `family_loci()`, `annotation()`, `excluded()`) and `program_cards()`;
   `relink()` re-tiers a correspondence at other cutoffs without rescoring.
+* `get_gwas(include_summary_stats = TRUE)` works again: the API now serves the
+  summary statistics file itself rather than a link to it. The file is
+  downloaded once per session.
 * New `create_report()` writes a self-contained HTML report of either result.
 * New `gpmap_settings()` holds every analysis setting in one list.
 * New `anchor_proxies()` lists an anchor trait's proxy traits from GPMap's
