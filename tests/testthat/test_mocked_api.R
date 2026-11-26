@@ -148,7 +148,10 @@ test_that("get_gwas() returns an upload in the same shape as other results", {
   own <- groups$source == "upload" & groups$gwas_upload_id %in% result$trait$id
   expect_equal(via_trait[setdiff(names(groups), "trait_id")], groups[setdiff(names(groups), "trait_id")])
   expect_equal(via_trait$trait_id[own], rep("7a289615-c1b4-91f3-3d97-887f60de9155", sum(own)))
-  expect_equal(via_trait$trait_id[!own], as.character(groups$trait_id[!own]))
+  # Rows of another upload it was compared with get that upload's GUID (their `study`); the rest keep theirs.
+  compared <- groups$source == "upload" & !own
+  expect_equal(via_trait$trait_id[compared], as.character(groups$study[compared]))
+  expect_equal(via_trait$trait_id[!own & !compared], as.character(groups$trait_id[!own & !compared]))
 })
 
 test_that("traits() combines trait ids and GWAS upload GUIDs", {

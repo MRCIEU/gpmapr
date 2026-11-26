@@ -20,8 +20,12 @@ A character vector of canonical locus ids, one per element of \code{ids}.
 \description{
 Put one trait's locus ids on an id space that is comparable
 across traits: GPMap's shared \code{coloc_group_id}. An uploaded GWAS trait's own
-ids are translated through any bridge to an existing trait; an upload locus
-no bridge covers keeps a trait-prefixed id (\code{"<trait_id>:<id>"}), so it
-counts towards a union but never matches another trait's locus. Ids of an
-existing (non-upload) trait are returned unchanged.
+ids are translated through any bridge to an existing trait. A remaining
+upload locus that bridges to another upload's locus is named by its group of
+bridged upload loci: every upload-upload bridge row joins two
+\code{"<trait_id>:<id>"} loci, and each connected group takes its smallest name,
+so the same locus gets the same id in every upload it bridges. An upload
+locus no bridge covers keeps its own trait-prefixed id, so it counts towards
+a union but never matches another trait's locus. Ids of an existing
+(non-upload) trait are returned unchanged.
 }
