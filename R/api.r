@@ -707,7 +707,32 @@ get_gwas_api <- function(gwas_id, include_summary_stats = FALSE, include_associa
 #' @return A dataframe containing the GWAS summary stats
 #' @noRd
 get_gwas_summary_stats_api <- function(gwas_id) {
-  return(readr::read_tsv(.gwas_summary_stats_file(gwas_id), show_col_types = FALSE))
+  plain <- tempfile(fileext = ".tsv")
+  on.exit(unlink(plain), add = TRUE)
+  writeLines(.read_gz_lines(.gwas_summary_stats_file(gwas_id)), plain)
+  return(readr::read_tsv(plain, show_col_types = FALSE, progress = FALSE))
+}
+
+# The lines of a gzipped file, read through base R's gzfile() connection: the GPMap's summary statistics
+# file is many gzip members concatenated (one per LD block), which gzfile() reads in full but readr / vroom
+# (1.7 at least) can stop reading early. `keep`, if given, is a function of a chunk of lines returning
+# which to keep; the header line is always kept.
+.read_gz_lines <- function(path, keep = NULL, chunk_size = 200000L) {
+  con <- gzfile(path, open = "rt")
+  on.exit(close(con), add = TRUE)
+  header <- readLines(con, n = 1L, warn = FALSE)
+  chunks <- list()
+  repeat {
+    lines <- readLines(con, n = chunk_size, warn = FALSE)
+    if (length(lines) == 0) {
+      break
+    }
+    if (!is.null(keep)) {
+      lines <- lines[keep(lines)]
+    }
+    chunks[[length(chunks) + 1]] <- lines
+  }
+  return(c(header, unlist(chunks, use.names = FALSE)))
 }
 
 # Path of an upload's summary statistics file, downloaded once per session into tempdir(). The API serves

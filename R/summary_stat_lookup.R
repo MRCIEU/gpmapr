@@ -225,20 +225,32 @@
 
 
 # An upload's GPMap summary statistics at the "chr:bp" positions: CHR, BP, EA,
-# OA and Z (BETA / SE where Z is missing).
+# OA and Z (BETA / SE where Z is missing). The file is filtered on position as
+# it is read, so only the rows needed are ever held.
 .lookup_summary_stats <- function(trait_id, positions) {
   path <- .gwas_summary_stats_file(trait_id)
-  header <- names(readr::read_tsv(path, n_max = 0, show_col_types = FALSE, progress = FALSE))
-  ss <- readr::read_tsv(
-    path,
-    col_select = dplyr::all_of(intersect(c("CHR", "BP", "EA", "OA", "Z", "BETA", "SE"), header)),
-    col_types = readr::cols(.default = readr::col_character()),
-    show_col_types = FALSE, progress = FALSE
-  )
-  if (!all(c("CHR", "BP", "EA", "OA") %in% names(ss))) {
+  con <- gzfile(path, open = "rt")
+  header <- strsplit(readLines(con, n = 1L, warn = FALSE), "\t", fixed = TRUE)[[1]]
+  close(con)
+  if (!all(c("CHR", "BP", "EA", "OA") %in% header)) {
     stop("the summary statistics have no CHR, BP, EA and OA columns", call. = FALSE)
   }
-  ss <- as.data.frame(ss[.position_key(ss$CHR, ss$BP) %in% positions, , drop = FALSE])
+  field <- function(lines, name) {
+    pattern <- sprintf("^(?:[^\t]*\t){%d}([^\t]*).*$", match(name, header) - 1L)
+    return(sub(pattern, "\\1", lines, perl = TRUE))
+  }
+  lines <- .read_gz_lines(path, keep = function(lines) {
+    return(.position_key(field(lines, "CHR"), field(lines, "BP")) %in% positions)
+  })[-1]
+  fields <- strsplit(lines, "\t", fixed = TRUE)
+  fields <- fields[lengths(fields) == length(header)]
+  cols <- intersect(c("CHR", "BP", "EA", "OA", "Z", "BETA", "SE"), header)
+  ss <- as.data.frame(
+    stats::setNames(lapply(match(cols, header), function(j) {
+      return(vapply(fields, function(f) return(f[[j]]), character(1)))
+    }), cols),
+    stringsAsFactors = FALSE
+  )
   for (col in intersect(c("BP", "Z", "BETA", "SE"), names(ss))) {
     ss[[col]] <- suppressWarnings(as.numeric(ss[[col]]))
   }
@@ -249,5 +261,5 @@
     missing_z <- !is.finite(ss$Z) & is.finite(ss$BETA) & is.finite(ss$SE) & ss$SE > 0
     ss$Z[missing_z] <- ss$BETA[missing_z] / ss$SE[missing_z]
   }
-  return(as.data.frame(ss[, c("CHR", "BP", "EA", "OA", "Z")]))
+  return(ss[, c("CHR", "BP", "EA", "OA", "Z")])
 }

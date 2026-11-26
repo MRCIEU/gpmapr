@@ -157,3 +157,28 @@ test_that("the summary statistics are read at the requested positions only", {
   expect_equal(nrow(ss), 2)
   expect_equal(ss$Z, c(-2.5, 4))
 })
+
+
+test_that("every gzip member of the summary statistics is read", {
+  # The GPMap's file is one gzip member per LD block; readers that stop after
+  # the first members would miss loci in later blocks.
+  path <- tempfile(fileext = ".tsv.gz")
+  gz_member <- function(text) {
+    tmp <- tempfile(fileext = ".gz")
+    con <- gzfile(tmp, "w")
+    writeLines(text, con, sep = "")
+    close(con)
+    return(readBin(tmp, "raw", file.size(tmp)))
+  }
+  rows <- vapply(1:60, function(b) {
+    bp <- b * 1e6 + 0:99
+    return(paste0(sprintf("%d:%.0f_A_G\t%d\t%.0f\tA\tG\t%d\n", b %% 22 + 1, bp, b %% 22 + 1, bp, b), collapse = ""))
+  }, character(1))
+  writeBin(unlist(c(list(gz_member("SNP\tCHR\tBP\tEA\tOA\tZ\n")), lapply(rows, gz_member))), path)
+  local_mocked_bindings(.gwas_summary_stats_file = function(gwas_id) return(path))
+  last <- sprintf("%d:%.0f", 60 %% 22 + 1, 60e6 + 5)
+  ss <- gpmapr:::.lookup_summary_stats(guid_a, c("2:1000000", last))
+  expect_equal(nrow(ss), 2)
+  expect_equal(ss$Z, c(1, 60))
+  expect_equal(nrow(gpmapr:::get_gwas_summary_stats_api(guid_a)), 6000)
+})
