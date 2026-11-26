@@ -117,7 +117,8 @@
       loci_shared = s$overlap_k,
       expected = round(s$overlap_expected, 1),
       ratio = round(s$overlap_ratio, 1),
-      overlap_q = signif(s$overlap_q, 2),
+      # As text: knitr::kable() rounds numbers to a fixed number of decimals, which shows q = 3e-27 as 0.
+      overlap_q = ifelse(is.na(s$overlap_q), "", formatC(s$overlap_q, format = "g", digits = 2)),
       support = s$single_trait_support,
       stringsAsFactors = FALSE
     ))

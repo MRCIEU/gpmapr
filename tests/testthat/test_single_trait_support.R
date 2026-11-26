@@ -141,6 +141,16 @@ test_that("a correspondence flags programs carried by another of its anchors", {
   expect_equal(tab$trait, c("Trait 11", "Trait 22"))
   expect_equal(tab$co_anchor, c("yes", ""))
   expect_equal(tab$support, c("enriched", "enriched"))
+  expect_equal(tab$overlap_q, c("0.001", "0.001"))
+})
+
+
+test_that("the single-trait table keeps tiny q-values instead of rounding them to 0", {
+  d <- fake_support_decomposition("11", "22")
+  d$single_trait_support$overlap_q <- 3.2e-27
+  expect_equal(gpmapr:::.report_single_trait_table(d)$overlap_q, "3.2e-27")
+  d$single_trait_support$overlap_q <- NA_real_
+  expect_equal(gpmapr:::.report_single_trait_table(d)$overlap_q, "")
 })
 
 
