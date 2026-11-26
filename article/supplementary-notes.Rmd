@@ -1,0 +1,421 @@
+---
+title: "Supplementary notes: calibration of cross-trait links and support for single-trait programs"
+output:
+  rmarkdown::html_vignette:
+    includes:
+      in_header: ../vignettes/investigation-wide.html
+vignette: >
+  %\VignetteIndexEntry{Supplementary notes: calibration of cross-trait links and support for single-trait programs}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+These notes continue the numbering of the Supplementary Information. Note 4
+describes how the profile-congruence cutoff that defines a cross-trait link
+(`phi_high`) was set to 0.80, and Note 5 describes the test that labels
+single-trait programs whose dominant trait is shared with the target trait
+beyond chance. Both analyses were run with gpmapr at commit `b5cbb98` of the
+`feature/coloc-consistency` branch, before the defaults were changed.
+
+## Supplementary Note 4: Calibration of the profile-congruence cutoff
+
+### The cutoff and why a convention was not enough
+
+Two programs fitted independently in different target traits are compared by
+the congruence of their trait loadings, Tucker's coefficient φ computed over
+the background traits both fits carry, with each loading weighted by its
+confidence and both target traits and their proxies left out (Multi-trait
+overview). A pair is a link when its profile is strong (|φ| ≥ `phi_high`) and
+its shared loci do not contradict it, or when its profile is moderate
+(`phi_low` ≤ |φ| < `phi_high`) and its shared loci agree. In comparisons of
+uploaded genome-wide association studies (GWAS), programs are small (median 3
+to 8 variants per trait) and each GWAS has only 61 to 144 colocalizing loci, so two
+programs rarely share the three loci needed to test the locus axis. In the
+three comparisons of uploaded GWAS described below, every one of the 108
+scored program pairs was `too_few_loci`, so a pair linked if and only if
+|φ| ≥ `phi_high`.
+
+The previous default, 0.85, was Tucker's threshold for "fair similarity"
+between factors (0.95 denotes equality) [1]. These conventions were developed
+for psychometric factor loadings, which are dense and measured on the same
+variables in both samples. Our trait loadings differ in three ways. They are
+sparse, because the empirical Bayes matrix factorisation uses a
+point-Laplace prior. They are weighted by their local false sign rates. And
+whether a background trait is observed at a locus depends on its power to
+colocalize there, so near-duplicate traits can load in one fit and not in the
+other (Supplementary Note 1). We therefore calibrated `phi_high` on genetic
+data, using four sources of evidence: the sensitivity of links to the cutoff
+in real comparisons, the distribution of φ between programs known to differ,
+replication of programs across two GWAS of the same trait, and simulations at
+the scale of uploaded GWAS. `phi_low` (0.70) was not changed (see below).
+
+### Sensitivity of links to the cutoff
+
+We re-tiered the scored pairs of four comparisons at each cutoff without
+refitting (`relink()`): three comparisons of uploaded GWAS, (A) major
+depression (MDD), schizophrenia (SCZ) and bipolar disorder (BIP); (B) MDD,
+asthma and rheumatoid arthritis (RA); (C) asthma, atopic dermatitis (AD),
+psoriasis and RA; and the comparison of the type 2 diabetes (T2D) upload with
+triglycerides (TG), HDL cholesterol (HDL) and glycated haemoglobin (HbA1c) in
+the multi-trait vignette (Supplementary Table 3). The vignette's rendered
+output lists only the 42 of its 3,064 scored pairs at tier low or above, so
+its counts are exact for `phi_high` ≥ 0.70 only.
+
+**Supplementary Table 3.** Links (high- and medium-tier pairs) by `phi_high`
+(`phi_low` = 0.70; 0.60 in the 0.70 column).
+
+| Comparison | Scored pairs | 0.70 | 0.75 | 0.80 | 0.85 | 0.90 | 0.95 |
+|---|---|---|---|---|---|---|---|
+| T2D, TG, HDL, HbA1c | 3,064 | 29 | 27 | 22 | 22 | 17 | 12 |
+| C: asthma, AD, psoriasis, RA | 69 | 5 | 5 | 4 | 4 | 3 | 0 |
+| A: MDD, SCZ, BIP | 10 | 1 | 1 | 1 | 0 | 0 | 0 |
+| B: MDD, asthma, RA | 29 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+The number of links changed gradually with the cutoff, with no threshold at
+which it collapsed: a change of 0.05 around 0.85 moved the T2D comparison by
+about five links in either direction. Lowering `phi_high` to 0.80 added one
+link, MDD program 3 with SCZ program 7 (φ = 0.81), both carried by
+neuroticism, and in the T2D comparison moved two pairs whose loci agree from
+medium to high without changing the number of links. The pairs gained at 0.75
+(the T2D programs on body fat, menarche and HDL subclasses, and AD program 1
+with psoriasis program 9, both carried by eosinophil traits) were
+biologically coherent, and most closed triangles of links already present
+with consistent signs. Comparison B had no link at any cutoff, because its
+MDD programs and its asthma and RA programs load on almost disjoint
+background traits (|φ| ≤ 0.003).
+
+### The distribution of φ between programs that differ
+
+Programs fitted in the same trait are distinct by construction. Their
+congruence, computed in the same way, never reached 0.70: the largest |φ|
+between two kept programs was 0.52 and 0.57 in the two body mass index fits
+of the univariate vignette (43 and 25 programs) and 0.61 in the T2D fit
+(38 programs). Across comparisons A and C, the largest |φ| of a pair that did
+not reach tier low was 0.67.
+
+### Replication across two GWAS of the same trait
+
+For each upload whose trait GPMap also holds, we decomposed GPMap's own GWAS
+of the trait with the same settings and scored every pair of high- and
+medium-confidence programs between the two fits. Programs that describe the
+same biology in two GWAS of one trait should match. Four traits could be used
+(Supplementary Table 4): asthma (the GBMI 2022 upload against GPMap's
+Firth-corrected asthma), atopic dermatitis (the EAGLE upload against GPMap's
+eczema), psoriasis, and T2D (the T2DGGI European-ancestry meta-analysis [2]
+against GPMap's T2D). GPMap's GWAS of MDD (26 loci), BIP (6 loci) and RA
+(30 loci) produced no high- or medium-confidence programs, and its GWAS of
+SCZ had no colocalization groups. The four usable replications gave 156
+scored program pairs.
+
+We first defined a pair as true when the programs shared at least two
+high-confidence loci and at least half of the smaller program's loci. This
+definition proved too strict: the two fits of a trait share only part of their
+loci (26 to 67 shared loci, of 61 to 528 per fit) and partition them into programs
+differently, so only 14 pairs qualified and several of them were small
+programs nested inside large ones. We therefore judged pairs by their leading
+background traits, with the number of shared loci and the alignment of their
+variant loadings as support.
+
+**Supplementary Table 4.** Replication pairs with |φ| ≥ 0.40, by |φ|.
+
+| Trait | Upload program ~ GPMap program | φ | Shared loci | Alignment | Leading traits (upload; GPMap) | Same program |
+|---|---|---|---|---|---|---|
+| T2D | P14 ~ P4 | 0.97 | 14 | 0.88 | HbA1c, blood glucose, fasting glucose; the same | Yes |
+| Asthma | P3 ~ P1 | −0.95 | 18 | 0.58 | Eosinophil count and percentages; the same | Yes |
+| T2D | P10 ~ P6 | 0.78 | 4 | 0.51 | Waist-hip ratio, waist-to-hip ratio adjusted for BMI; the same | Yes |
+| T2D | P13 ~ P17 | 0.75 | 1 | 0.43 | High blood pressure, systolic blood pressure; the same | Yes |
+| T2D | P7 ~ P8 | 0.61 | 3 | 0.18 | TG, SHBG, HDL; urate, body impedance, ALT | Related, not the same |
+| AD | P15 ~ P6 | 0.56 | 1 | 0.08 | Allergic disease diagnoses; eosinophil traits | Related |
+| AD | P8 ~ P14 | 0.54 | 4 | 0.72 | Paediatric asthma, wheeze; wheeze, eosinophil traits | Yes |
+| Asthma | P27 ~ P20 | 0.48 | 8 | 0.48 | Glucocorticoid use, allergic disease; hay fever, glucocorticoid use | Yes |
+| AD | P1 ~ P27 | 0.48 | 4 | 0.42 | Eosinophil count, asthma; eosinophil and neutrophil traits | Partly |
+| T2D | P7 ~ P20 | 0.48 | 1 | 0.01 | TG, SHBG, HDL; SHBG, alanine | Partly |
+| T2D | P7 ~ P6 | 0.42 | 2 | 0.21 | TG, SHBG, HDL; waist-hip ratio, SHBG | Related |
+| Asthma | P11 ~ P8 | 0.41 | 7 | 0.72 | Eosinophil and neutrophil percentages; wheeze, paediatric asthma | Partly |
+| AD | P1 ~ P14 | 0.41 | 3 | 0.39 | Eosinophil count, asthma; wheeze, eosinophil traits | Partly |
+
+The four pairs with |φ| above 0.74 were the same program in both GWAS, and the
+next pair below them (0.61) was related but not the same. Two of the four
+would link at either 0.85 or 0.80 and three at 0.75; the fourth (φ = 0.748)
+would link only at a cutoff of 0.74 or below. Below
+0.61, same-program pairs and related pairs were interleaved, and several
+programs that are clearly shared (paediatric asthma and wheeze in AD,
+glucocorticoid use in asthma) had φ between 0.48 and 0.54. No cutoff that
+keeps related pairs out can reach them.
+
+The asthma eosinophil program replicated with φ = −0.95. Its sign does not
+indicate opposite effects: eosinophil count rises with the asthma risk allele
+at the program's variants in both fits (mean oriented z-score 8.1 and 8.0).
+Both factors have variant loadings of mixed sign (63% and 55% positive), so
+the factor's orientation, which is set by the sign of the target trait's
+loading, is arbitrary, and one copy was oriented the other way. |φ|, and
+therefore the link, is unaffected, but the direction read from the sign of φ
+is wrong for such programs. We now caution against reading direction from φ
+for programs with mixed-sign loadings and recommend the correlation of the two
+traits' own allele effects (`module_rg()`) or the summary-statistic lookup.
+
+### Simulations at the scale of uploaded GWAS
+
+We ran the multi-trait simulation study at the scale of uploaded GWAS: two
+traits of 120 loci each, 30 of them available to both; programs of 6 loci,
+two shared and two specific per trait, each driven by 8 of 300 background
+traits; 30% of cells inside a program's support set to structural zeros, to
+mimic loci a background trait does not reach through colocalization; and
+correlated background traits (`background_corr` = 0.3). The two shared
+programs were planted at every combination of five locus overlaps (0 to 100%)
+and five driver overlaps (0 to 100%), with a null version in which nothing
+was shared. This was a reduced run, with two replicates per setting and
+reduced permutation counts, giving 943 scored pairs of which 111 were true.
+
+Of the 782 false pairs with a defined φ, 751 (96%) had |φ| = 0, and only 3
+exceeded 0.70 (the largest 0.84); true pairs had a median |φ| of 0.54 (interquartile range 0.11
+to 0.72). Neither `phi_low` nor `min_alignment` changed any
+result at a given `phi_high`, so Supplementary Table 5 gives one row per
+`phi_high`. No cutoff produced a false link in the
+null version. Lowering `phi_high` from 0.85 to 0.80 raised recall of the
+shared programs from 0.11 to 0.16 at the cost of one false link across the 50
+replicates with shared programs (0.02 per replicate); lowering it to 0.75 gave
+recall 0.22 with three false links (0.06 per replicate).
+
+**Supplementary Table 5.** Simulation sweep (two replicates per setting). False
+links are per replicate; precision is among links in the runs with shared
+programs.
+
+| `phi_high` | Recall | False links, null | False links, shared | Precision |
+|---|---|---|---|---|
+| 0.95 | 0.01 | 0 | 0.00 | 1.00 |
+| 0.90 | 0.05 | 0 | 0.00 | 1.00 |
+| 0.85 | 0.11 | 0 | 0.00 | 1.00 |
+| 0.80 | 0.16 | 0 | 0.02 | 0.94 |
+| 0.75 | 0.22 | 0 | 0.06 | 0.88 |
+| 0.70 | 0.33 | 0 | 0.06 | 0.92 |
+| 0.60 | 0.45 | 0 | 0.06 | 0.94 |
+| 0.50 | 0.57 | 0 | 0.08 | 0.94 |
+
+Only cutoffs of 0.85 and above met the study's own criterion for an acceptable
+setting (at most 0.05 false links per null replicate and precision of at least
+0.95). With two replicates per setting this criterion is coarse, since a
+precision of 0.94 at 0.80 reflects a single false link. The simulated false
+pairs are also easy, because different planted programs share neither drivers
+nor loci.
+
+### Choice of 0.80
+
+We set `phi_high` to 0.80. In the replications every pair with |φ| above 0.74
+was the same program, programs known to differ never exceeded 0.67, and the pairs gained in
+real comparisons were coherent. The simulations showed that lowering the
+cutoff to 0.80 costs about one false link in 50 replicates and none under the
+null, whereas 0.75 costs three; we kept the more conservative value until a
+simulation with more replicates can resolve the difference. `phi_low` remains
+0.70. It acts only on pairs whose loci agree, which did not occur in the
+comparisons of uploaded GWAS, and lowering it to 0.60 added no link in the T2D
+comparison. Recall remains low at any cutoff that keeps false links rare: in
+both the replications and the simulations, many genuinely shared programs
+have |φ| between 0.4 and 0.6. A permutation p-value for φ (`p_phi`, `q_phi`),
+which shuffles the background traits, is reported beside each pair but does
+not set its tier; it is anti-conservative when background traits are near
+duplicates.
+
+## Supplementary Note 5: Support for single-trait programs
+
+### Why single-trait programs are held back
+
+A program that passes the similarity test but whose trait loadings rest on
+fewer than 1.5 effective background traits is tiered `single_trait` (Univariate
+overview). In the univariate null simulation study (10 null versions, 10
+replicates each, 300 loci and 100 background traits), 259 of 2,977 null
+programs (8.7%) were single_trait, against 16 (0.5%) high or medium; treating
+single-trait programs as valid would have raised the rate of false programs to
+about 9.2%. The tier is therefore needed. However, the single-trait programs
+of the real data looked biological. Across the three comparisons of uploaded
+GWAS and the replication fits of Supplementary Note 4 there were 15
+single-trait programs (Supplementary Table 8). Three were carried by another
+upload in the same comparison (BIP programs carried by MDD and by SCZ, and an
+AD program carried by asthma), and the others by traits with established
+links to their target trait, such as gastro-oesophageal reflux disease in MDD,
+type 1 diabetes in psoriasis and nasal polyps in asthma. We therefore looked
+for evidence that separates these programs from null ones.
+
+### Program-level statistics do not separate them
+
+The validation statistics stored for every null program did not transfer to
+real data (Supplementary Table 6). Two apparent separators were artefacts.
+First, 249 of the 259 null single-trait programs, and all 16 null high- and
+medium-confidence programs, were nested inside a larger program, against none
+of the real ones. Nesting is defined by genomic position (a program's variants
+within 500 kb of a larger program's), and the simulator placed its 300 loci
+1 kb apart on one chromosome, so every program lay within the window of every
+larger one. Second, requiring a median −log10 local false sign rate of at least
+15 and a factor variance share of at least 1% retained no null single-trait
+program and 5 of 10 real ones, but it also retained 18 of the 35 real
+low-confidence programs, which fail the similarity test. Both statistics
+measure signal strength, and real colocalized associations are far stronger
+than simulated ones. Single statistics overlapped between null and real
+programs.
+
+**Supplementary Table 6.** Share of null single-trait programs (n = 259) and
+number of real single-trait programs in comparisons A to C (n = 10) meeting
+each rule.
+
+| Rule | Null programs kept | Real programs kept |
+|---|---|---|
+| Similarity z ≥ 6 | 75 (29.0%) | 5 |
+| Connectedness ≥ 0.8 | 34 (13.1%) | 6 |
+| Mean internal similarity ≥ 0.3 | 38 (14.7%) | 8 |
+| Factor variance share ≥ 1% | 71 (27.4%) | 7 |
+| Posterior evidence ≥ 8 | 25 (9.7%) | 6 |
+| Posterior evidence ≥ 15 and factor variance share ≥ 1% | 0 (0%) | 5, but also 18 of 35 real low-confidence programs |
+
+### An overlap-enrichment test for the dominant trait
+
+A null single-trait program arises when one background trait happens to
+colocalize with the target trait at several of its loci. Whether that overlap
+exceeds chance depends on how many loci the background trait has across the
+genome, which the program statistics do not see but GPMap records. For each
+background trait t of the target's fit, let k_t be the number of the target's
+loci (LD blocks [3]) at which t colocalizes with the target, and n_t the
+number of colocalization groups t belongs to across GPMap (for an uploaded
+GWAS, its own colocalization groups). The expected overlap is c·n_t, where c
+is the median of k_t/n_t over the target's background traits with n_t ≥ 5.
+Calibrating c to the typical background trait removes the need to know the
+number of LD blocks or the target trait's overall degree of sharing, and makes
+the test conservative where many background traits are genuinely correlated
+with the target. We computed the Poisson probability of observing k_t or more
+and adjusted it across the target's background traits by the
+Benjamini–Hochberg procedure [4]. A single-trait program is labelled
+`enriched` when its dominant trait (the background trait with the largest
+absolute loading) has q < 0.05, `not_enriched` otherwise, and `untested` when
+the trait's count is unavailable. When background traits are independent of
+the target, k_t given n_t follows a hypergeometric distribution, whose
+variance is smaller than that of the Poisson, so the Poisson tail is
+conservative. The test depends only on k_t and n_t, not on the fit; the fit
+only decides which trait is dominant.
+
+### Null check
+
+We repeated the univariate null study (nine versions with background traits:
+baseline; sparse and dense background; uniform and heavy-tailed background
+density; weak and strong background effects; low and high noise), with 10
+replicates per version, after changing two things. Each replicate simulated a
+genome of 1,700 loci, comparable to the 1,357 LD regions used by GPMap [3, 5],
+with no planted programs and 100 background traits, and took a random 300 of
+them as the target trait's loci, so that every background trait had a
+genome-wide count n_t drawn at its own density. The 300 loci were spread over
+22 chromosomes at least 2 Mb apart, removing the nesting artefact. The
+pipeline and settings were those of the real analyses.
+
+The 90 replicates gave 3,026 null programs, of which 204 were single_trait and
+4 high or medium (all in the uniform-density version) (Supplementary Table 7).
+No single-trait program was labelled enriched: the smallest q of a null
+single-trait program's dominant trait was 0.53, and its largest
+observed-to-expected ratio 1.43. Across all background traits of all
+replicates, 1.85% had a nominal p below 0.05 and no replicate had any trait
+with q below 0.05. With the loci spread out, no null single-trait program was
+nested.
+
+**Supplementary Table 7.** Null check by version (10 replicates each).
+
+| Version | Programs | High or medium | Single-trait | Single-trait labelled enriched |
+|---|---|---|---|---|
+| Baseline | 329 | 0 | 25 | 0 |
+| Sparse background (activation probability 0.02) | 48 | 0 | 6 | 0 |
+| Dense background (0.3) | 489 | 0 | 20 | 0 |
+| Uniform background density | 524 | 4 | 68 | 0 |
+| Heavy-tailed background density | 186 | 0 | 15 | 0 |
+| Weak background effects | 80 | 0 | 14 | 0 |
+| Strong background effects | 633 | 0 | 6 | 0 |
+| Low noise | 368 | 0 | 26 | 0 |
+| High noise | 369 | 0 | 24 | 0 |
+| All | 3,026 | 4 | 204 | 0 |
+
+The null check is univariate and contains no second target trait, so it does
+not test programs carried by a co-analysed trait separately; those are
+subjected to the same test as any other background trait.
+
+### Real single-trait programs
+
+Of the 15 real single-trait programs, 11 were labelled enriched, with
+observed-to-expected ratios of 2.2 to 35 and q at most 0.015 (Supplementary
+Table 8). These included the three programs carried by another upload of the
+same comparison. Of the four not labelled, two were carried by primary
+biliary cholangitis, which colocalized with RA at 2 loci and with psoriasis at
+6, no more than its 182 colocalization groups predict. One was a three-locus
+T2D program carried by glomerular filtration rate. The fourth, an AD program
+carried by childhood-onset asthma (5 loci, ratio 1.8, q = 0.48), probably
+lacked power rather than evidence: the same trait carried an enriched program
+in GPMap's own eczema GWAS (12 loci, ratio 4.7). The largest ratios
+(paediatric asthma in asthma, 28; immunosuppressant use in RA, 35) mark
+dominant traits that restate the target trait, a subtype of it or a treatment
+for it.
+
+**Supplementary Table 8.** Single-trait programs and the overlap test of their
+dominant trait. k, target loci at which the dominant trait colocalizes; n, its
+colocalization groups across GPMap (for an upload, its own); ratio, k divided
+by its expected value. Values come from the analysis script, which used
+GPMap's counts for all background traits, except for the three programs
+carried by a co-analysed upload, which come from `single_trait_support()` on
+the saved comparisons. Because `single_trait_support()` also counts the
+co-analysed uploads among the background traits, it gives the other programs
+of comparisons A to C q-values that differ by at most 0.02 (AD P2, 0.46;
+psoriasis P3, 0.009; psoriasis P12, 0.50) and the same labels.
+
+| Target trait (fit) | Program | Dominant trait | k | n | Ratio | q | Label |
+|---|---|---|---|---|---|---|---|
+| Asthma (upload) | P10 | Paediatric asthma | 27 | 52 | 28.3 | 3.2 × 10⁻²⁷ | Enriched |
+| Asthma (upload) | P22 | Nasal polyps | 11 | 30 | 20.0 | 4.9 × 10⁻¹⁰ | Enriched |
+| MDD (upload) | P7 | Gastro-oesophageal reflux disease | 10 | 105 | 8.0 | 2.1 × 10⁻⁵ | Enriched |
+| BIP (upload) | P16 | SCZ (upload, co-analysed) | 7 | 124 | 10.0 | 8.4 × 10⁻⁴ | Enriched |
+| BIP (upload) | P12 | MDD (upload, co-analysed) | 7 | 144 | 8.6 | 1.1 × 10⁻³ | Enriched |
+| AD (upload) | P14 | Asthma (upload, co-analysed) | 14 | 135 | 4.4 | 4.0 × 10⁻⁴ | Enriched |
+| Psoriasis (upload) | P3 | Type 1 diabetes | 9 | 140 | 4.2 | 0.010 | Enriched |
+| RA (GPMap) | P8 | Immunosuppressant use | 7 | 13 | 35.0 | 1.3 × 10⁻⁷ | Enriched |
+| Eczema (GPMap) | P3 | Asthma, childhood onset | 12 | 120 | 4.7 | 2.6 × 10⁻⁴ | Enriched |
+| Eczema (GPMap) | P9 | Asthma, adult onset | 7 | 75 | 4.4 | 0.015 | Enriched |
+| T2D (upload) | P48 | Waist circumference | 70 | 611 | 2.2 | 1.1 × 10⁻⁶ | Enriched |
+| AD (upload) | P2 | Asthma, childhood onset | 5 | 120 | 1.8 | 0.48 | Not enriched |
+| Psoriasis (upload) | P12 | Primary biliary cholangitis | 6 | 182 | 2.2 | 0.51 | Not enriched |
+| RA (upload) | P9 | Primary biliary cholangitis | 2 | 182 | 0.5 | 1.0 | Not enriched |
+| T2D (upload) | P9 | Glomerular filtration rate | 3 | 221 | 0.3 | 1.0 | Not enriched |
+
+### How the label is used
+
+The label is reported beside the tier (`single_trait_support()`, and the
+`single_trait_support` column of `programs()`) and never changes it.
+Single-trait programs, whether enriched or not, are not entered into
+cross-trait comparisons, because a profile carried by one trait gives a
+congruence of about 1 or about 0 with any other program regardless of
+biology; in the T2D comparison, ten pairs with |φ| ≥ 0.92 were carried
+largely by one or two near-duplicate traits and failed on their shared loci.
+An enriched program is read as sharing between the target trait and one
+background trait beyond chance; where that trait is another target trait of
+the same comparison, the program is flagged as co-analysed (`coanchor`) and is
+direct evidence of shared loci between the two.
+
+### Limitations
+
+The test asks whether a trait's overlap with the target exceeds that of a
+typical background trait; it does not show that the shared loci act through a
+common mechanism. The counts n_t depend on the studies GPMap holds and their
+power, and k_t counts colocalizing loci only. Power is limited for programs of
+a few loci, as the AD program carried by childhood-onset asthma shows. The
+null check used simulated background traits and a univariate design.
+
+## Reproducibility
+
+The sensitivity analysis used `relink()` on the saved comparisons. The
+replications and simulations (Supplementary Note 4) and the null check and
+real-data overlap tests (Supplementary Note 5) were run with the analysis
+scripts `calibrate_phi.R` and `single_trait_check.R` of the project's analysis
+folder, which call `decompose_trait()`, `trait_correspondence()` and the
+multi-trait simulation vignette; their outputs are the files
+`replication_pairs.csv`, `simulation_sweep.csv`, `null_summary.csv`,
+`null_programs.csv` and `real_programs.csv`. The overlap test is implemented
+in `single_trait_support()`.
+
+## References
+
+1. Lorenzo-Seva U, ten Berge JMF (2006). Tucker's congruence coefficient as a meaningful index of factor similarity. *Methodology*. https://doi.org/10.1027/1614-2241.2.2.57
+2. Suzuki K, et al. (2024). Genetic drivers of heterogeneity in type 2 diabetes pathophysiology. *Nature*. https://doi.org/10.1038/s41586-024-07019-6
+3. Berisa T, Pickrell JK (2016). Approximately independent linkage disequilibrium blocks in human populations. *Bioinformatics*. https://doi.org/10.1093/bioinformatics/btv546
+4. Benjamini Y, Hochberg Y (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. *Journal of the Royal Statistical Society: Series B*. https://doi.org/10.1111/j.2517-6161.1995.tb02031.x
+5. Elmore AR, Hanson AL, Leyden GM, Johnson J, Davey Smith G, Paternoster L, Gaunt TR, Hemani G (2026). Building the human genotype-phenotype map to harness pleiotropy and refine disease mechanisms. *medRxiv*. https://doi.org/10.64898/2026.02.19.26346618
