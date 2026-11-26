@@ -24,8 +24,8 @@ compare_program_pairs_loadings(
 or a list of such results (one per target trait). Needs \code{profiles} for
 the profile congruence.}
 
-\item{n_perm}{Number of permutation replicates for the locus test. Defaults
-to \code{1000}.}
+\item{n_perm}{Number of permutation replicates for the locus test and the
+profile permutation test. Defaults to \code{1000}.}
 
 \item{fdr_threshold}{BH FDR for the locus permutation test; a testable
 pair needs \code{q_concordance <= fdr_threshold} for its loci to \code{agree}.
@@ -68,7 +68,8 @@ A list with:
 \itemize{
 \item pairs: one row per cross-trait program pair with \code{program_id_a},
 \code{program_id_b}, \code{trait_id_a}, \code{trait_id_b}, the profile columns
-(\code{phi_traits}, \code{n_eff_traits}, \code{direction_profile}), the locus columns
+(\code{phi_traits}, \code{n_eff_traits}, \code{direction_profile}, \code{p_phi},
+\code{q_phi}), the locus columns
 (\code{n_loci_shared}, \code{alignment}, \code{comparability}, \code{n_eff_loci},
 \code{p_concordance}, \code{q_concordance}), and \code{profile_strength},
 \code{locus_status}, \code{tier} and \code{linked}.
@@ -161,6 +162,16 @@ both programs are oriented to their own anchor, so a shared module loads
 positively in both whichever way the traits move. Direction comes from
 the sign of \code{phi_traits}, checked against \code{\link[=module_rg]{module_rg()}}
 (\code{direction_check}); \code{rg} never changes a tier.
+
+\strong{Profile permutation test.} \code{p_phi} is a two-sided permutation p-value
+for \code{phi_traits}: the second program's weighted loadings are shuffled over
+the comparable traits \code{n_perm} times (the same shuffles for every program
+pair of a trait pair), and \eqn{|\phi|} is compared with the shuffled
+values. \code{q_phi} is its Benjamini-Hochberg adjustment across every pair with
+a \eqn{\phi}. It is reported alongside the tiers and never changes one. The
+shuffle treats the background traits as exchangeable, so near-duplicate or
+strongly correlated background traits make it anti-conservative: read it
+with \code{top_traits} and \code{n_eff_traits}.
 
 \strong{Confidence weights.} \eqn{w(\mathrm{lfsr}) = (1 - 2\,\mathrm{lfsr})_+}:
 0 for a coin-flip sign, 1 for a certain one.

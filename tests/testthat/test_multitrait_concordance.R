@@ -294,6 +294,27 @@ test_that("profile congruence is signed, and reports how many traits carry it", 
 })
 
 
+test_that("phi has a two-sided permutation p-value, BH-adjusted across pairs", {
+  loci <- paste0("g", 1:20)
+  feats <- paste0("f", 1:10)
+  ll <- c(rep(1.5, 10), rep(0, 10))
+  set.seed(2)
+  a1 <- make_program("t1", 1, loci, ll, ll > 0, feats, prof_shared)
+  a2 <- make_program("t1", 2, loci, ll, ll > 0, feats, stats::rnorm(10))
+  a <- list(loadings = rbind(a1$loadings, a2$loadings), profiles = rbind(a1$profiles, a2$profiles))
+  b <- make_program("t2", 1, loci, ll, ll > 0, feats, -prof_shared)
+  res <- compare_program_pairs_loadings(list(a, b), n_perm = 200, seed = 1)$pairs
+  mirrored <- res[res$program_id_a == "t1:1", ]
+  expect_equal(mirrored$phi_traits, -1, tolerance = 1e-8)
+  expect_equal(mirrored$p_phi, 1 / 201)
+  unrelated <- res[res$program_id_a == "t1:2", ]
+  expect_gt(unrelated$p_phi, 0.05)
+  expect_equal(res$q_phi, stats::p.adjust(res$p_phi, "BH"))
+  again <- compare_program_pairs_loadings(list(a, b), n_perm = 200, seed = 1)$pairs
+  expect_identical(again$p_phi, res$p_phi)
+})
+
+
 test_that("anchor traits and excluded proxies are left out of the profile comparison", {
   loci <- paste0("g", 1:20)
   ll <- c(rep(1.5, 10), rep(0, 10))

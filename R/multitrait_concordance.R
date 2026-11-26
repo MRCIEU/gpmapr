@@ -77,6 +77,16 @@
 #' the sign of `phi_traits`, checked against [module_rg()]
 #' (`direction_check`); `rg` never changes a tier.
 #'
+#' **Profile permutation test.** `p_phi` is a two-sided permutation p-value
+#' for `phi_traits`: the second program's weighted loadings are shuffled over
+#' the comparable traits `n_perm` times (the same shuffles for every program
+#' pair of a trait pair), and \eqn{|\phi|} is compared with the shuffled
+#' values. `q_phi` is its Benjamini-Hochberg adjustment across every pair with
+#' a \eqn{\phi}. It is reported alongside the tiers and never changes one. The
+#' shuffle treats the background traits as exchangeable, so near-duplicate or
+#' strongly correlated background traits make it anti-conservative: read it
+#' with `top_traits` and `n_eff_traits`.
+#'
 #' **Confidence weights.** \eqn{w(\mathrm{lfsr}) = (1 - 2\,\mathrm{lfsr})_+}:
 #' 0 for a coin-flip sign, 1 for a certain one.
 #'
@@ -85,8 +95,8 @@
 #' @param program_data An extraction result from [extract_program_loadings()],
 #'   or a list of such results (one per target trait). Needs `profiles` for
 #'   the profile congruence.
-#' @param n_perm Number of permutation replicates for the locus test. Defaults
-#'   to `1000`.
+#' @param n_perm Number of permutation replicates for the locus test and the
+#'   profile permutation test. Defaults to `1000`.
 #' @param fdr_threshold BH FDR for the locus permutation test; a testable
 #'   pair needs `q_concordance <= fdr_threshold` for its loci to `agree`.
 #'   Defaults to `0.05`.
@@ -118,7 +128,8 @@
 #'   \itemize{
 #'     \item pairs: one row per cross-trait program pair with `program_id_a`,
 #'       `program_id_b`, `trait_id_a`, `trait_id_b`, the profile columns
-#'       (`phi_traits`, `n_eff_traits`, `direction_profile`), the locus columns
+#'       (`phi_traits`, `n_eff_traits`, `direction_profile`, `p_phi`,
+#'       `q_phi`), the locus columns
 #'       (`n_loci_shared`, `alignment`, `comparability`, `n_eff_loci`,
 #'       `p_concordance`, `q_concordance`), and `profile_strength`,
 #'       `locus_status`, `tier` and `linked`.
@@ -237,7 +248,7 @@ compare_program_pairs_loadings <- function(program_data,
     )
   }
 
-  out <- .profile_congruence(out, pd$profiles, exclude_features)
+  out <- .profile_congruence(out, pd$profiles, exclude_features, n_perm = as.integer(n_perm), seed = seed)
   out <- assign_link_tiers(
     out,
     phi_high = phi_high, phi_low = phi_low,
@@ -327,12 +338,21 @@ assign_link_tiers <- function(out, phi_high = 0.85, phi_low = 0.70,
 # Profile congruence of every pair: Tucker's congruence of the two programs'
 # confidence-weighted trait loadings over the background traits both fits
 # carry, leaving out both anchor traits and any trait excluded from either fit.
-.profile_congruence <- function(out, profiles, exclude_features = NULL) {
+# With n_perm > 0, also a two-sided permutation p-value (p_phi): the second
+# program's loadings are shuffled over the comparable traits (one set of
+# shuffles per trait pair), and q_phi is its BH adjustment across every pair
+# with a phi. Seeded here, so it does not depend on the locus test before it.
+.profile_congruence <- function(out, profiles, exclude_features = NULL, n_perm = 0L, seed = NULL) {
   out$phi_traits <- NA_real_
   out$n_eff_traits <- NA_real_
   out$direction_profile <- NA_character_
+  out$p_phi <- NA_real_
+  out$q_phi <- NA_real_
   if (is.null(profiles) || nrow(profiles) == 0 || nrow(out) == 0) {
     return(out)
+  }
+  if (n_perm > 0 && !is.null(seed)) {
+    set.seed(seed)
   }
   profiles <- profiles[!is.na(profiles$feature_trait_id), , drop = FALSE]
   profiles$weighted <- profiles$loading * .confidence_factor(profiles$lfsr)
@@ -364,12 +384,43 @@ assign_link_tiers <- function(out, phi_high = 0.85, phi_low = 0.70,
     ok <- !is.na(ia) & !is.na(ib)
     out$phi_traits[rows[ok]] <- phi[cbind(ia[ok], ib[ok])]
     out$n_eff_traits[rows[ok]] <- n_eff[cbind(ia[ok], ib[ok])]
+    if (n_perm > 0) {
+      p_phi <- .phi_permutation_p(ma, mb, phi, n_perm)
+      out$p_phi[rows[ok]] <- p_phi[cbind(ia[ok], ib[ok])]
+    }
   }
   out$direction_profile <- ifelse(
     is.na(out$phi_traits), NA_character_,
     ifelse(out$phi_traits >= 0, "concordant", "antagonistic")
   )
+  ok_phi <- is.finite(out$p_phi)
+  if (any(ok_phi)) {
+    out$q_phi[ok_phi] <- stats::p.adjust(out$p_phi[ok_phi], method = "BH")
+  }
   return(out)
+}
+
+
+# Two-sided permutation p-values of phi for every program pair of one trait
+# pair (programs of `ma` x programs of `mb`): each of `n_perm` shuffles of the
+# comparable traits is applied to the programs of `mb`. The norms, and so the
+# denominator of phi, do not change under a shuffle.
+.phi_permutation_p <- function(ma, mb, phi, n_perm) {
+  n_feat <- ncol(ma)
+  perms <- matrix(
+    unlist(lapply(seq_len(n_perm), function(i) return(sample.int(n_feat))), use.names = FALSE),
+    nrow = n_perm, byrow = TRUE
+  )
+  den <- sqrt(outer(rowSums(ma^2), rowSums(mb^2)))
+  p <- matrix(NA_real_, nrow(ma), nrow(mb), dimnames = dimnames(phi))
+  for (j in seq_len(nrow(mb))) {
+    shuffled <- matrix(mb[j, ][perms], nrow = n_perm)
+    null_phi <- shuffled %*% t(ma) / rep(den[, j], each = n_perm)
+    observed <- matrix(abs(phi[, j]) - 1e-12, nrow = n_perm, ncol = nrow(ma), byrow = TRUE)
+    exceed <- colSums(abs(null_phi) >= observed, na.rm = TRUE)
+    p[, j] <- ifelse(is.finite(phi[, j]), (1 + exceed) / (n_perm + 1), NA_real_)
+  }
+  return(p)
 }
 
 
@@ -1420,6 +1471,8 @@ module_rg <- function(result,
   out$phi_traits <- numeric(0)
   out$n_eff_traits <- numeric(0)
   out$direction_profile <- character(0)
+  out$p_phi <- numeric(0)
+  out$q_phi <- numeric(0)
   out$profile_strength <- character(0)
   out$locus_status <- character(0)
   out$tier <- character(0)
