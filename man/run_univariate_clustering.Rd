@@ -83,7 +83,8 @@ not used by the EBMF fit; it backs \code{summarise_ebmf_programs()}.
 \item cluster_membership: SNP x program logical membership matrix from EBMF
 \item cluster_details: EBMF fit details (including the \code{flash} object)
 \item beta_matrix, se_matrix: trait x SNP beta / SE matrices when available
-\item ebmf_input: the features x SNPs matrix actually passed to flashier
+\item ebmf_input: the features x SNPs matrix actually passed to flashier:
+\code{x_star} without the target row
 \item trait_info, snp_info: row / column metadata
 \item dropped_trait_ids: background traits removed by the feature-type
 (\code{trait_subset}) and/or sparse/ubiquitous filter

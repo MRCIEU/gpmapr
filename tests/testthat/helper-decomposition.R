@@ -3,8 +3,10 @@
 # once per test run: the fits take a few seconds.
 .decomposition_cache <- new.env(parent = emptyenv())
 
+# n_perm = 400 keeps the q of pairs at the permutation floor below half of
+# fdr_threshold for the ~20 program pairs of the simulated correspondence.
 fast_settings <- function(...) {
-  return(gpmap_settings(similarity_n_perm = 200, n_rep = 0, n_perm = 200, ...))
+  return(gpmap_settings(similarity_n_perm = 200, n_rep = 0, n_perm = 400, ...))
 }
 
 # Pathway mappings covering a trait object's genes (no API call).

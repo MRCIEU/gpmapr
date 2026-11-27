@@ -8,6 +8,14 @@
   `plot()` methods, accessors (`programs()`, `links()`, `families()`,
   `family_loci()`, `annotation()`, `excluded()`) and `program_cards()`;
   `relink()` re-tiers a correspondence at other cutoffs without rescoring.
+* The target trait's own row is no longer in the EBMF fit. After orientation
+  it is positive at every SNP, so it said nothing about which SNPs belong
+  together and pulled the fit towards a global factor (its loading on the
+  kept programs was about 0.001). `ebmf_input` is now `x_star` without the
+  target row, and the stability refits use it. Programs are oriented so their
+  trait loadings agree with the background traits' average oriented z-scores
+  at their SNPs (previously the sign of the target's near-zero `L_pm`
+  loading). Saved decompositions keep their old fits until refitted.
 * `trait_correspondence()` reports two more tests beside the link tiers,
   which never change a tier: `p_phi` / `q_phi`, a permutation test of the
   profile congruence, and a summary-statistic lookup of each program's SNPs in

@@ -459,6 +459,20 @@ ebmf_posterior_table <- function(clustering_result) {
 }
 
 
+# A SNP column with no observed feature carries no information and is removed
+# before fitting (.prepare_ebmf_flash_inputs()). That is expected whenever the
+# target row is left out (SNPs that colocalize with the target alone) or traits
+# are subsampled, so the warning is muffled when only columns were removed; a
+# removed feature row still warns.
+.muffle_empty_column_warning <- function(expr) {
+  return(withCallingHandlers(expr, warning = function(w) {
+    if (grepl("^Removed 0 all-zero/all-missing row\\(s\\)", conditionMessage(w))) {
+      invokeRestart("muffleWarning")
+    }
+  }))
+}
+
+
 .resolve_ebnm_fn <- function(ebnm_fn) {
   if (is.function(ebnm_fn)) {
     return(ebnm_fn)

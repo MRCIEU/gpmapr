@@ -180,8 +180,8 @@ diagnoses, diabetes medication, family history and complications (see the
 "T2D proxy traits" section of [Suzuki T2D](../vignettes/univariate-analysis-suzuki-t2d.html)).
 After orientation each of them is positive at almost every SNP, so it adds the
 same component to every SNP's profile. The target row itself is left out of
-`S` for exactly this reason (Step 4), and a proxy left in the matrix brings the
-problem back. Proxies also give EBMF extra weight to spend on small
+the EBMF fit (Step 2) and of `S` (Step 4) for exactly this reason, and a proxy
+left in the matrix brings the problem back. Proxies also give EBMF extra weight to spend on small
 differences between near-identical rows.
 
 **Duplicates within the background.** Two cases:
@@ -303,9 +303,15 @@ Optional \(\mathrm{asinh}(z)\) compression (`compress_method = "asinh"`, with
 extreme z-scores without a hard clip. `"none"` preserves effect scale but lets
 outliers dominate direction and norm.
 
-The oriented, compressed matrix is what EBMF factorises (stored as
-`ebmf_input`). The returned `x_matrix` holds the raw, un-oriented z-scores;
-use `ebmf_input` whenever profiles must be aligned to the risk allele.
+The oriented, compressed matrix without the target row is what EBMF
+factorises (stored as `ebmf_input`; `x_star` keeps the target row). After
+orientation the target row is positive at every SNP, so it says nothing about
+which SNPs belong together; left in, it is a dense row that pulls the fit
+towards a global factor, the same problem that proxies of the target cause
+(Step 1). SNPs that colocalize with no background trait have no observed cell
+left and are dropped from the fit. The returned `x_matrix` holds the raw,
+un-oriented z-scores; use `ebmf_input` whenever profiles must be aligned to
+the risk allele.
 
 ### 3. Fit the EBMF latent-program model
 
@@ -368,6 +374,20 @@ Because EBMF is soft, one SNP can pass the gate for several programs
 — is dropped (`ebmf_drop_global = TRUE` via `identify_ebmf_global_factors()`);
 this guards against the "one giant cluster" failure mode. Nothing assumes
 factor 1 is global.
+
+**Orienting programs.** A factor's sign is not identifiable: \(L\) and \(F\)
+can be flipped together. `extract_program_loadings()` sets it from the data
+the program summarises. Every column is oriented to the target's risk allele,
+so the background traits' average oriented z-scores at the program's SNPs,
+\(\bar x_t = \sum_j u_{jk} X^*_{tj} / \sum_j u_{jk}\) with
+\(u_{jk} = |F_{jk}|\,(1 - 2\,\mathrm{lfsr}^F_{jk})_+\), say which way each
+trait moves with the target at those loci. The sign makes
+\(\sum_t \tilde L_{tk}\, \bar x_t\) positive, with \(\tilde L\) the
+confidence-weighted trait loadings. For a program whose SNP loadings share
+one sign, this makes them positive. A contrast program, whose traits load in
+opposite directions, has no sign that agrees with every trait; it follows the
+traits that carry most of the loading, and its direction should be read with
+care.
 
 Why EBMF:
 

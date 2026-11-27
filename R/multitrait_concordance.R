@@ -1388,7 +1388,7 @@ module_rg <- function(result,
 
   # Each pair is scored on its own axis: the shared loci at least one of the
   # two programs claims. Every program carries a small loading at every locus
-  # (the target row loads on all of them), and across the whole shared axis
+  # (EBMF posterior means are shrunk, not zeroed), and across the whole shared axis
   # those near-zero tails can be faintly correlated between traits, which a
   # shuffle null standardises into a large z for loadings of no magnitude.
   # The null still shuffles the second program's loadings over the whole shared

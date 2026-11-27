@@ -15,10 +15,17 @@
 #'
 #' Each program is sign-oriented to its target trait before comparison: the
 #' factor sign in EBMF is not identifiable, so both `F_pm` and `L_pm` are
-#' reflected by the sign of the target trait's `L_pm` loading (making that
-#' loading positive) while preserving the rank-1 product. When the target trait
-#' does not load on a program (or `L_pm` is unavailable), the program is
-#' alternatively anchored on the sign of its largest-|loading| SNP. Because each
+#' reflected, preserving the rank-1 product, so that its trait loadings agree
+#' with the loci it summarises. Every SNP is oriented to the target's risk
+#' allele, so the background traits' average oriented z-scores at the
+#' program's SNPs (weighted by \eqn{|F|} and its confidence) say which way each
+#' trait moves with the target there; the sign makes the program's
+#' confidence-weighted `L_pm` loadings point the same way overall. For a
+#' program whose SNP loadings share one sign, this makes them positive. For a
+#' contrast program (traits loading in opposite directions) no sign agrees
+#' with every trait, and the sign follows the traits that carry most of the
+#' loading. Without the background matrix the program is anchored on the sign
+#' of its largest-|loading| SNP. Because each
 #' trait's matrix is also oriented to its own risk allele, two programs that
 #' share a module have positive SNP loadings at its loci whether the two traits
 #' move together or apart, so the sign of a cross-trait SNP-loading comparison
@@ -71,7 +78,14 @@ extract_program_loadings <- function(clustering_result,
   }
 
   programs <- sort(unique(posterior$program))
-  signs <- .program_orientation_signs(fit, trait_id, programs)
+  background <- clustering_result$ebmf_input
+  if (is.null(background)) {
+    background <- clustering_result$x_star
+  }
+  if (!is.null(background)) {
+    background <- background[rownames(background) != trait_id, , drop = FALSE]
+  }
+  signs <- .program_orientation_signs(fit, programs, background = background)
   program_signs <- signs[as.character(posterior$program)]
 
   loadings <- data.frame(
@@ -566,30 +580,86 @@ canonical_locus_ids <- function(ids, trait_id, bridges = NULL) {
 }
 
 
-.program_orientation_signs <- function(fit, target_trait_id, programs) {
-  l_pm <- if (is.null(fit)) NULL else fit$L_pm
+# The sign of each program. EBMF can flip a factor's L and F together, so the
+# sign is set from the data the program summarises: every SNP column is
+# oriented to the target's risk allele, so the background traits' average
+# oriented z-scores at the program's SNPs (weighted by |F| and its confidence)
+# say which way each trait moves with the target at those loci, and the
+# program's confidence-weighted trait loadings are made to agree with them.
+# For a program whose SNP loadings share one sign this is the sign that makes
+# them positive; for a contrast program (mixed signs) it follows what its loci
+# actually show. Without the background matrix, or when the agreement is 0, the
+# sign of the largest-|loading| SNP decides, then +1.
+.program_orientation_signs <- function(fit, programs, background = NULL) {
   f_pm <- if (is.null(fit)) NULL else fit$F_pm
+  f_lfsr <- if (is.null(fit)) NULL else fit$F_lfsr
+  l_pm <- if (is.null(fit)) NULL else fit$L_pm
+  l_lfsr <- if (is.null(fit)) NULL else fit$L_lfsr
+  x <- .background_at(background, f_pm, l_pm)
   signs <- vapply(programs, function(k) {
-    sign_k <- NA_real_
-    if (!is.null(l_pm) && target_trait_id %in% rownames(l_pm) && k <= ncol(l_pm)) {
-      value <- l_pm[target_trait_id, k]
-      if (is.finite(value) && value != 0) {
-        sign_k <- sign(value)
-      }
+    if (is.null(f_pm) || k > ncol(f_pm)) {
+      return(1)
     }
-    if ((is.na(sign_k) || sign_k == 0) && !is.null(f_pm) && k <= ncol(f_pm)) {
-      values <- f_pm[, k]
-      if (any(is.finite(values) & values != 0)) {
-        sign_k <- sign(values[which.max(abs(values))])
-      }
+    agreement <- if (is.null(x)) {
+      NA_real_
+    } else {
+      .profile_agreement(
+        f_pm[, k], .column_or_null(f_lfsr, k), l_pm[rownames(x), k], .column_or_null(l_lfsr, k, rownames(x)), x
+      )
     }
-    if (is.na(sign_k) || sign_k == 0) {
-      sign_k <- 1
-    }
-    return(sign_k)
+    return(.program_sign(f_pm[, k], agreement))
   }, numeric(1))
   names(signs) <- as.character(programs)
   return(signs)
+}
+
+
+# The agreement between a program's confidence-weighted trait loadings and the
+# background traits' average oriented z-scores at its SNPs, weighted by
+# |F| x confidence; positive when the loadings point the way the loci show.
+.profile_agreement <- function(f, f_lfsr, l, l_lfsr, x) {
+  snp_weight <- abs(f) * (if (is.null(f_lfsr)) 1 else .confidence_factor(f_lfsr))
+  if (!any(is.finite(snp_weight) & snp_weight > 0)) {
+    return(NA_real_)
+  }
+  x[!is.finite(x)] <- 0
+  profile <- as.numeric(x %*% snp_weight) / sum(snp_weight, na.rm = TRUE)
+  loading <- l * (if (is.null(l_lfsr)) 1 else .confidence_factor(l_lfsr))
+  return(sum(loading * profile, na.rm = TRUE))
+}
+
+
+# One program's sign: the sign of its profile agreement, else of its
+# largest-|loading| SNP, else +1.
+.program_sign <- function(f, agreement = NA_real_) {
+  sign_k <- if (is.finite(agreement)) sign(agreement) else 0
+  if (sign_k == 0 && any(is.finite(f) & f != 0)) {
+    sign_k <- sign(f[which.max(abs(f))])
+  }
+  return(if (sign_k == 0) 1 else sign_k)
+}
+
+
+# The background traits x SNPs matrix restricted to the traits of L_pm and the
+# SNPs of F_pm, in their order; NULL when it cannot be matched.
+.background_at <- function(background, f_pm, l_pm) {
+  named <- vapply(list(background, f_pm, l_pm), function(m) return(!is.null(rownames(m))), logical(1))
+  if (!all(named)) {
+    return(NULL)
+  }
+  traits <- intersect(rownames(l_pm), rownames(background))
+  if (length(traits) == 0 || !all(rownames(f_pm) %in% colnames(background))) {
+    return(NULL)
+  }
+  return(background[traits, rownames(f_pm), drop = FALSE])
+}
+
+
+.column_or_null <- function(m, k, rows = NULL) {
+  if (is.null(m) || k > ncol(m)) {
+    return(NULL)
+  }
+  return(if (is.null(rows)) m[, k] else m[rows, k])
 }
 
 

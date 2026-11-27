@@ -1229,7 +1229,13 @@ simulated_graph_diagnostics <- function(x_matrix,
 
   without_target <- x_matrix[rownames(x_matrix) != target_row, , drop = FALSE]
   mean_no_target <- if (nrow(without_target) > 0) {
-    s_nt <- graph_of(without_target)
+    # SNPs observed only for the target have an empty profile once it is left
+    # out, which is expected (as in run_univariate_clustering()).
+    s_nt <- withCallingHandlers(graph_of(without_target), warning = function(w) {
+      if (grepl("zero norm", conditionMessage(w), fixed = TRUE)) {
+        invokeRestart("muffleWarning")
+      }
+    })
     nt <- s_nt[upper.tri(s_nt)]
     mean(nt[is.finite(nt)])
   } else {

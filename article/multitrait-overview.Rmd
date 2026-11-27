@@ -115,7 +115,9 @@ in [SNP biological clustering](univariate-overview.html):
 
 `extract_program_loadings()` then sign-orients each program to its own target
 trait, reflecting both the locus loadings (`F_pm`) and the background-trait
-profile (`L_pm`) so that the target-trait loading is positive. EBMF's factor
+profile (`L_pm`) so that its trait loadings agree with what its loci show:
+the background traits' average z-scores at the program's SNPs, oriented to
+the target's risk allele (the target row itself is not in the fit). EBMF's factor
 sign is otherwise arbitrary and independent between the two traits' separate
 fits; with it, the sign of a cross-trait *profile* comparison is a direction
 (Step 3).
@@ -230,8 +232,9 @@ neither of them uses.
   module that raises trait A and lowers trait B appears in B's fit with every
   background trait mirrored: φ near −1 is an antagonistic program, near +1 a
   concordant one. The sign is only as reliable as each program's orientation:
-  a program whose SNP loadings have mixed signs is oriented arbitrarily, and
-  its φ sign can then be wrong while |φ| is right (Supplementary Note 4).
+  a contrast program, whose traits load in opposite directions, has no sign
+  that agrees with every trait, and its φ sign can then be wrong while |φ| is
+  right (Supplementary Note 4).
 - **An effect size first.** φ is read against cutoffs; a permutation p-value
   that shuffles the background traits (`p_phi`, `q_phi`) is reported beside
   it but does not set the tier. Tucker's conventions from factor analysis
@@ -375,7 +378,7 @@ so a program may link to several programs of another trait.
 **Direction.** A link's direction is the sign of φ (`direction_profile`).
 Where rg calls a direction, `direction_check` compares the two: `agree`,
 `conflict` or `no call`. A conflict is a flag to inspect -- for example, a
-program whose target-trait loading is small has an uncertain orientation,
+contrast program, whose traits load in opposite directions, has an uncertain orientation,
 which makes φ's sign uncertain too -- not something rg decides on its own.
 
 **Rules considered and not used.** Requiring the loci to agree for every link

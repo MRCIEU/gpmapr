@@ -51,10 +51,17 @@ background traits it loads on).}
 
 Each program is sign-oriented to its target trait before comparison: the
 factor sign in EBMF is not identifiable, so both \code{F_pm} and \code{L_pm} are
-reflected by the sign of the target trait's \code{L_pm} loading (making that
-loading positive) while preserving the rank-1 product. When the target trait
-does not load on a program (or \code{L_pm} is unavailable), the program is
-alternatively anchored on the sign of its largest-|loading| SNP. Because each
+reflected, preserving the rank-1 product, so that its trait loadings agree
+with the loci it summarises. Every SNP is oriented to the target's risk
+allele, so the background traits' average oriented z-scores at the
+program's SNPs (weighted by \eqn{|F|} and its confidence) say which way each
+trait moves with the target there; the sign makes the program's
+confidence-weighted \code{L_pm} loadings point the same way overall. For a
+program whose SNP loadings share one sign, this makes them positive. For a
+contrast program (traits loading in opposite directions) no sign agrees
+with every trait, and the sign follows the traits that carry most of the
+loading. Without the background matrix the program is anchored on the sign
+of its largest-|loading| SNP. Because each
 trait's matrix is also oriented to its own risk allele, two programs that
 share a module have positive SNP loadings at its loci whether the two traits
 move together or apart, so the sign of a cross-trait SNP-loading comparison

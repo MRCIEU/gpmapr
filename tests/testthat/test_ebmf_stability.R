@@ -188,4 +188,56 @@ test_that("the similarity matrix excludes the target row", {
     r$res$x_star[target_id, ], res2$x_star[target_id, ]
   )))
   expect_equal(r$res$s_matrix, res2$s_matrix)
+  # The target row is not in the EBMF fit either, so the fit does not move.
+  expect_equal(r$res$cluster_membership, res2$cluster_membership)
+})
+
+
+test_that("the target row is left out of the EBMF fit and of the program profiles", {
+  r <- make_ebmf_result()
+  target_id <- as.character(r$sim$trait_object$trait$id)
+  expect_true(target_id %in% rownames(r$res$x_star))
+  expect_false(target_id %in% rownames(r$res$ebmf_input))
+  expect_equal(r$res$ebmf_input, r$res$x_star[rownames(r$res$x_star) != target_id, , drop = FALSE])
+  expect_false(target_id %in% rownames(r$res$cluster_details$flash_fit$L_pm))
+  ex <- extract_program_loadings(r$res, valid_only = FALSE)
+  expect_false(target_id %in% as.character(ex$profiles$feature_trait_id))
+})
+
+
+test_that("programs are oriented so their trait loadings agree with their loci", {
+  snps <- paste0("s", 1:4)
+  # Oriented z-scores of two background traits: t1 rises with the target's risk
+  # allele at s1 and s2, t2 at s3.
+  background <- rbind(t1 = c(3, 3, 0, NA), t2 = c(0, 0, 4, 0))
+  colnames(background) <- snps
+  f_pm <- cbind(c(1, 1, 0, 0), c(0, 0, 1, 0), c(0, 0, 0, 0), c(1, -1, 0, 0))
+  l_pm <- cbind(c(-2, 0), c(0, 3), c(0, 0), c(2, 0))
+  dimnames(f_pm) <- list(snps, NULL)
+  dimnames(l_pm) <- list(c("t1", "t2"), NULL)
+  fit <- list(F_pm = f_pm, L_pm = l_pm)
+  signs <- gpmapr:::.program_orientation_signs(fit, 1:4, background = background)
+  # 1: t1 rises at its SNPs but loads negative, so flip; 2: agrees; 3: no SNP
+  # loading, +1; 4: a contrast program, which follows t1, the trait it loads.
+  expect_equal(unname(signs), c(-1, 1, 1, 1))
+  expect_equal(names(signs), as.character(1:4))
+  # Without the background matrix, the largest-|loading| SNP decides.
+  signs <- gpmapr:::.program_orientation_signs(fit, 1:4)
+  expect_equal(unname(signs), c(1, 1, 1, 1))
+})
+
+
+test_that("extracted programs' trait loadings agree with the loci they summarise", {
+  r <- make_ebmf_result()
+  ex <- extract_program_loadings(r$res, valid_only = FALSE)
+  x <- r$res$ebmf_input
+  x[is.na(x)] <- 0
+  for (pid in unique(ex$loadings$program_id)) {
+    l <- ex$loadings[ex$loadings$program_id == pid, ]
+    w <- abs(l$loading) * gpmapr:::.confidence_factor(l$lfsr)
+    profile <- as.numeric(x[, l$snp_id, drop = FALSE] %*% w) / sum(w)
+    p <- ex$profiles[ex$profiles$program_id == pid, ]
+    loading <- p$loading * gpmapr:::.confidence_factor(p$lfsr)
+    expect_gte(sum(loading * profile[match(as.character(p$feature_trait_id), rownames(x))], na.rm = TRUE), 0)
+  }
 })

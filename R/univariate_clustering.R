@@ -61,7 +61,8 @@
 #'     \item cluster_membership: SNP x program logical membership matrix from EBMF
 #'     \item cluster_details: EBMF fit details (including the `flash` object)
 #'     \item beta_matrix, se_matrix: trait x SNP beta / SE matrices when available
-#'     \item ebmf_input: the features x SNPs matrix actually passed to flashier
+#'     \item ebmf_input: the features x SNPs matrix actually passed to flashier:
+#'       `x_star` without the target row
 #'     \item trait_info, snp_info: row / column metadata
 #'     \item dropped_trait_ids: background traits removed by the feature-type
 #'       (`trait_subset`) and/or sparse/ubiquitous filter
@@ -193,9 +194,16 @@ run_univariate_clustering <- function(trait_object,
     }
   )
 
-  ebmf_x_input <- X_star
+  # The target row is left out of the EBMF fit for the same reason, and for the
+  # reason proxies of the target are removed: a dense row that is positive at
+  # every SNP says nothing about which SNPs belong together and pulls the fit
+  # towards a global factor. Programs are oriented to the target afterwards,
+  # from their SNP loadings (extract_program_loadings()). SNPs that colocalize
+  # with no background trait have no observed cell left and are dropped from
+  # the fit, which is expected.
+  ebmf_x_input <- X_star[rownames(X_star) != target_id, , drop = FALSE]
 
-  ebmf_fit <- .cluster_snp_profiles_ebmf(
+  ebmf_fit <- .muffle_empty_column_warning(.cluster_snp_profiles_ebmf(
     ebmf_x_input,
     greedy_Kmax = ebmf_greedy_Kmax,
     lfsr_threshold = ebmf_lfsr_threshold,
@@ -204,7 +212,7 @@ run_univariate_clustering <- function(trait_object,
     prior = ebmf_prior,
     backfit = ebmf_backfit,
     missing_se = ebmf_missing_se
-  )
+  ))
 
   return(list(
     x_matrix = X,

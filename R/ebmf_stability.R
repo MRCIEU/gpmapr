@@ -63,14 +63,20 @@ stability_ebmf_programs <- function(clustering_result,
   })
   names(ref_sets) <- sort(unique(posterior$program))
 
-  ebmf_input <- clustering_result$x_star
+  # The refits subsample the features the main fit saw (ebmf_input, which
+  # leaves the target row out); results saved before ebmf_input was stored
+  # fall back to x_star.
+  ebmf_input <- clustering_result$ebmf_input
+  if (is.null(ebmf_input)) {
+    ebmf_input <- clustering_result$x_star
+  }
 
   replicate_sets <- function(i) {
     set.seed(seed + i)
     keep_rows <- sample(nrow(ebmf_input),
                         max(2L, floor(frac_traits * nrow(ebmf_input))))
     input <- ebmf_input[keep_rows, , drop = FALSE]
-    fit <- .cluster_snp_profiles_ebmf(
+    fit <- .muffle_empty_column_warning(.cluster_snp_profiles_ebmf(
       input,
       greedy_Kmax = params$ebmf_greedy_Kmax,
       lfsr_threshold = params$ebmf_lfsr_threshold,
@@ -83,7 +89,7 @@ stability_ebmf_programs <- function(clustering_result,
       prior = params$ebmf_prior,
       backfit = params$ebmf_backfit,
       missing_se = .ebmf_missing_se(params)
-    )$details$flash_fit
+    ))$details$flash_fit
     if (is.null(fit) || fit$n_factors == 0) {
       return(list())
     }
