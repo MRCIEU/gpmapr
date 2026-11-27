@@ -137,9 +137,17 @@ Output objects, one set per trait:
 **Comparable traits.** Each trait's matrix has its own set of background
 traits (rows): its own anchor, its own proxy removals, and the rows that pass
 its own sparsity filters. Two programs' profiles are compared over the
-background traits **both** fits carry, leaving out both anchor traits — each
-is positive at every SNP in its own fit but an ordinary row in the other —
-and any trait removed from either fit as a proxy (`exclude_features`).
+background traits **both** fits carry, leaving out both anchor traits and
+any trait removed from either fit as a proxy (`exclude_features`). An anchor
+is associated at every locus of its own fit, so its own loading cannot tell
+its programs apart: across the seven uploaded GWAS of comparisons A to C it
+was about 0.001 on every kept program, against about 2 for each program's
+largest background loading. As a background row in the other fit it can
+carry a real loading, which would only ever be matched against that
+near-zero value. Keeping the anchors would therefore lower φ for exactly the
+pairs whose loci colocalize with the other anchor; in comparisons A to C it
+created no link and removed one (MDD P3 ~ SCZ P7, φ 0.81 to 0.77). That
+colocalization is evidence of shared loci, not of a shared profile.
 
 For a pair of traits A and B, the **shared universe** is every
 `coloc_group_id` both traits' fits carry. A given pair of programs is scored

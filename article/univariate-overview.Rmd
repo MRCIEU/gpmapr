@@ -692,9 +692,14 @@ correlation:
 
 - **Which traits are compared.** Each trait's matrix has its own rows, so the
   sum runs over the background traits **both** fits carry, leaving out the
-  two anchor traits (each is positive at every SNP in its own fit but an
-  ordinary row in the other) and any trait removed from either fit as a proxy
-  (Step 1). On real data this left 550–660 traits per pair of traits.
+  two anchor traits and any trait removed from either fit as a proxy
+  (Step 1). On real data this left 550–660 traits per pair of traits. An
+  anchor is associated at every locus of its own fit, so its own loading
+  cannot tell its programs apart and is close to 0 on every kept program. As
+  a background row in the other fit it can carry a real loading that would
+  only ever be matched against that near-zero value, so keeping it would
+  lower φ for the pairs whose loci colocalize with the other anchor; that is
+  evidence of shared loci, not of a shared profile.
 - **No magnitude cutoff.** Every trait loading counts, in proportion to its
   size and its confidence: the weight \((1 - 2\,\text{lfsr})_+\) is 0 for a
   loading whose sign is a coin flip and 1 for a certain one.

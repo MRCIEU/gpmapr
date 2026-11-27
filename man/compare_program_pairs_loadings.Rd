@@ -98,9 +98,15 @@ is weighted by its confidence, \eqn{\tilde l = l\, w(\mathrm{lfsr})}, with
 no magnitude cutoff:
 \deqn{\phi = \frac{\sum_t \tilde l_a(t) \tilde l_b(t)}{\sqrt{\sum_t
   \tilde l_a(t)^2 \sum_t \tilde l_b(t)^2}}.}
-The comparable traits leave out both anchor (target) traits -- each is
-positive by construction in its own fit but an ordinary row in the other
--- and any trait excluded from either fit as a proxy (\code{exclude_features}).
+The comparable traits leave out both anchor (target) traits and any trait
+excluded from either fit as a proxy (\code{exclude_features}). An anchor is
+associated at every locus of its own fit, so its own row cannot tell its
+programs apart, and its loading on every kept program is close to 0. In
+the other fit it is an ordinary background row and can carry a real
+loading, which would only ever be matched against that near-zero value:
+keeping it would lower \eqn{\phi} for exactly the pairs whose loci
+colocalize with the other anchor. That evidence is about shared loci,
+not shared profiles.
 \code{phi_traits} is signed: each trait's SNPs are oriented to its own risk
 allele, so two programs carrying the same biology in opposite directions
 have mirrored profiles and \eqn{\phi < 0}. \code{n_eff_traits} counts how
