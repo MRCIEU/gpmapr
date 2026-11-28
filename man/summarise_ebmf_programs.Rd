@@ -14,7 +14,7 @@ summarise_ebmf_programs(
   high_similarity_q = 0.01,
   high_min_connectedness = 0.4,
   high_min_similarity_z = 6,
-  min_effective_traits = 1.5,
+  min_effective_traits = 1.25,
   n_rep = 10,
   frac_traits = 0.8,
   top_n = 20L,
@@ -57,7 +57,7 @@ null program that passed \code{high_similarity_q} in 50 null simulations
 
 \item{min_effective_traits}{Programs that pass the similarity test but
 whose \code{effective_n_traits} is below this are \code{"single_trait"}. Defaults
-to \code{1.5}.}
+to \code{1.25}.}
 
 \item{n_rep}{Number of trait-subsample refits for \code{replication}. Set to \code{0}
 to skip it.}

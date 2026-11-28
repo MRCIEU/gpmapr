@@ -92,7 +92,7 @@
 #'   (maximum 5.3); `Inf` restores the connectedness-only rule.
 #' @param min_effective_traits Programs that pass the similarity test but
 #'   whose `effective_n_traits` is below this are `"single_trait"`. Defaults
-#'   to `1.5`.
+#'   to `1.25`.
 #' @param n_rep Number of trait-subsample refits for `replication`. Set to `0`
 #'   to skip it.
 #' @param frac_traits Fraction of trait rows sampled per replication refit.
@@ -126,7 +126,7 @@ summarise_ebmf_programs <- function(clustering_result,
                                     high_similarity_q = 0.01,
                                     high_min_connectedness = 0.4,
                                     high_min_similarity_z = 6,
-                                    min_effective_traits = 1.5,
+                                    min_effective_traits = 1.25,
                                     n_rep = 10,
                                     frac_traits = 0.8,
                                     top_n = 20L,
@@ -447,7 +447,7 @@ program_distinctness <- function(clustering_result, programs = NULL) {
                                      high_similarity_q = 0.01,
                                      high_min_connectedness = 0.4,
                                      effective_n_traits = NULL,
-                                     min_effective_traits = 1.5,
+                                     min_effective_traits = 1.25,
                                      similarity_z = NULL,
                                      high_min_similarity_z = Inf) {
   medium <- is.finite(similarity_q) & similarity_q < similarity_q_threshold

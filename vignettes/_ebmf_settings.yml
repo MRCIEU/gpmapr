@@ -58,7 +58,7 @@ high_similarity_z: 6
 # closer look, not yet a program). A program that fails the similarity test is
 # low whatever its traits. Almost every program in the null simulations falls
 # below this.
-min_effective_traits: 1.5
+min_effective_traits: 1.25
 
 # --- Replication (trait-subsample refits) ---------------------------------
 # Fraction of trait rows kept in each refit, and the size of each program's

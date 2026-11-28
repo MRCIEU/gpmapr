@@ -525,7 +525,7 @@ The tier is assigned in this order:
    This is checked first, so a program that fails it is low whatever its
    number of traits, and can be set aside.
 2. **single_trait** — passes the similarity test, but
-   `effective_n_traits < min_effective_traits` (canonical 1.5). A program is
+   `effective_n_traits < min_effective_traits` (canonical 1.25). A program is
    defined as multi-trait: a factor carried by one trait is just that trait's
    hits, which noise produces too, and SNPs that share one trait look coherent
    to the similarity test whether or not they are real. It needs a closer look
@@ -792,7 +792,7 @@ parameters**. "Canonical" values are those in `vignettes/_ebmf_settings.yml`.
 | `min_module_size` | `3` | Minimum member SNPs | Programs below it are dropped before any check: a 2-SNP program cannot be annotated. |
 | `similarity_n_perm` | `10000` | Random same-size SNP sets for the similarity test | Sets the smallest possible p (about 1 / `similarity_n_perm`), so it must be large enough for `high_similarity_q` to be reachable. |
 | `similarity_q` | `0.05` | BH q below which a program passes the similarity test | Failing it makes a program `low`, whatever its traits. |
-| `min_effective_traits` | `1.5` | Effective number of traits below which a program that passes the similarity test is `single_trait` | A program resting on one trait's hits needs a closer look before being treated as a program; its dominant trait's overlap with the target is tested and labelled (`single_trait_support`, Supplementary Note 5). |
+| `min_effective_traits` | `1.25` | Effective number of traits below which a program that passes the similarity test is `single_trait` | A program resting on one trait's hits needs a closer look before being treated as a program; its dominant trait's overlap with the target is tested and labelled (`single_trait_support`, Supplementary Note 5). |
 | `high_similarity_q` | `0.01` | BH q threshold for high confidence | Together with `high_connectedness`. |
 | `high_connectedness` | `0.4` | Minimum connectedness for high confidence | Share of member pairs with `S` at or above `similarity_threshold`. |
 | `high_similarity_z` | `6` | `similarity_z` at or above which a program that passes `high_similarity_q` is high even below `high_connectedness` | Set just above the null programs (max 5.3 in 50 null fits). Lowering it promotes more loose, large programs; `Inf` restores the connectedness-only rule. |
