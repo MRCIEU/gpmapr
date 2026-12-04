@@ -4,8 +4,32 @@
   margin-left: auto;
   margin-right: auto;
 }
+/* knitr::kable(format = "html") tables carry no Bootstrap class, so give
+   every table its own cell padding, row rules and a readable line height. */
 table {
   font-size: 0.85em;
+  border-collapse: collapse;
+  margin-bottom: 1em;
+}
+table th,
+table td {
+  padding: 6px 12px;
+  vertical-align: top;
+  line-height: 1.45;
+}
+table thead th {
+  border-bottom: 2px solid #999999;
+  white-space: nowrap;
+}
+table tbody tr {
+  border-bottom: 1px solid #dddddd;
+}
+table caption {
+  caption-side: top;
+  color: #555555;
+  font-weight: 600;
+  text-align: left;
+  padding: 4px 0;
 }
 .table-wrap {
   overflow-x: auto;
@@ -15,7 +39,36 @@ table {
   color: #555555;
   font-size: 0.9em;
 }
+.suggestive {
+  color: #777777;
+  font-style: italic;
+}
+.caveat {
+  border-left: 4px solid #e69f00;
+  background: #fff8e6;
+  padding: 8px 14px;
+  margin: 1em 0;
+}
 details > summary {
   cursor: pointer;
   color: #2a78d6;
+}
+/* One collapsible block per trait in a correspondence report. */
+details.trait-section {
+  border: 1px solid #dddddd;
+  border-radius: 4px;
+  padding: 6px 14px;
+  margin-bottom: 0.8em;
+}
+details.trait-section > summary {
+  font-size: 1.15em;
+  color: inherit;
+  padding: 4px 0;
+}
+details.trait-section[open] > summary {
+  border-bottom: 1px solid #dddddd;
+  margin-bottom: 0.8em;
+}
+details.trait-section h4 {
+  margin-top: 1.4em;
 }

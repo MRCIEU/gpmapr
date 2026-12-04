@@ -10,7 +10,9 @@ plot_program_enrichment(
   tiers = c("high", "medium"),
   top_n = 25L,
   fdr = 0.05,
-  min_r_squared = 0.05
+  min_r_squared = 0.05,
+  p_suggestive = NULL,
+  top_n_suggestive = 3L
 )
 }
 \arguments{
@@ -23,6 +25,11 @@ plot_program_enrichment(
 \item{top_n}{Maximum terms shown (most significant first).}
 
 \item{fdr, min_r_squared}{Hit cutoffs.}
+
+\item{p_suggestive}{If not \code{NULL}, also draw terms with nominal p below
+this (and a positive enrichment) that are not hits.}
+
+\item{top_n_suggestive}{Leading non-significant terms drawn per program.}
 }
 \value{
 A ggplot object.
@@ -31,5 +38,11 @@ A ggplot object.
 The significant loading-based enrichment hits of a
 \code{\link[=decompose_trait]{decompose_trait()}} result's programs (see \code{\link[=annotation]{annotation()}}): one point per
 program and term, sized by \eqn{R^2} and coloured by \eqn{-\log_{10}} FDR.
+
+With \code{p_suggestive}, terms that do not pass the FDR but have a positive
+enrichment at nominal p below \code{p_suggestive} are drawn too (hollow points,
+coloured by \eqn{-\log_{10}} p), each program's \code{top_n_suggestive} leading
+terms. This is meant for tissues, which rarely pass the FDR; about 5\% of
+terms reach p < 0.05 in each program by chance, so read them as leads.
 }
 \concept{trait decomposition}

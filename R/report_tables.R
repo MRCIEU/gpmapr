@@ -141,6 +141,14 @@
   for (col in text_cols) {
     cards[[col]] <- gsub("; ", "<br>", .html_escape(cards[[col]]), fixed = TRUE)
   }
+  # Tissue hits are rare (see .report_suggestive_hits()), so a program with
+  # none shows its leading tissues by nominal p instead, marked as such.
+  top_tissues <- .report_suggestive_hits(d, "tissues")
+  no_hit <- cards$tissues == "none" & cards$program %in% names(top_tissues)
+  cards$tissues[no_hit] <- paste0(
+    "none<br><span class=\"suggestive\">leading, n.s.:<br>",
+    top_tissues[cards$program[no_hit]], "</span>"
+  )
   return(data.frame(
     program = cards$program_label,
     confidence_tier = cards$confidence_tier,
@@ -149,6 +157,57 @@
     cards[, text_cols],
     stringsAsFactors = FALSE
   ))
+}
+
+
+# How many of a decomposition's programs (in `tiers`) have at least one
+# significant loading-based hit of one type. The report draws an enrichment
+# figure only when two or more do: with one, the program cards already say it.
+.report_n_programs_with_hits <- function(d, type, tiers = c("high", "medium")) {
+  if (is.null(d$annotation)) {
+    return(0L)
+  }
+  hits <- annotation(d, type)
+  if (nrow(hits) == 0) {
+    return(0L)
+  }
+  keep <- as.character(programs(d, tiers = tiers)$program)
+  return(length(unique(hits$program[hits$significant & hits$program %in% keep])))
+}
+
+
+# The leading terms of each program's loading-based enrichment by nominal p
+# (positive enrichment, p < `p`), whether or not they pass the FDR: one
+# "term (p = ...)" string per program, items separated by "<br>", named by
+# program number. With one test per tissue, about 5% of tissues reach p < 0.05 by
+# chance, so these are leads to read with the rest of the card, not findings.
+.report_suggestive_hits <- function(d, type = "tissues", n = 3L, p = 0.05,
+                                    tiers = c("high", "medium")) {
+  empty <- stats::setNames(character(0), character(0))
+  if (is.null(d$annotation)) {
+    return(empty)
+  }
+  hits <- annotation(d, type)
+  if (nrow(hits) == 0) {
+    return(empty)
+  }
+  term_col <- switch(type, categories = "trait_category", tissues = "tissue", pathways = "description")
+  keep <- as.character(programs(d, tiers = tiers)$program)
+  hits <- hits[hits$program %in% keep & is.finite(hits$p) & hits$p < p & hits$enrichment > 0, , drop = FALSE]
+  if (nrow(hits) == 0) {
+    return(empty)
+  }
+  hits <- hits[order(hits$program, hits$p), , drop = FALSE]
+  progs <- unique(hits$program)
+  out <- vapply(progs, function(k) {
+    h <- utils::head(hits[hits$program == k, , drop = FALSE], n)
+    return(paste0(
+      .html_escape(h[[term_col]]), " (p = ", formatC(h$p, format = "g", digits = 2), ")",
+      collapse = "<br>"
+    ))
+  }, character(1))
+  names(out) <- progs
+  return(out)
 }
 
 
@@ -186,6 +245,90 @@
     direction_check = ifelse(is.na(l$direction_check), "", l$direction_check),
     stringsAsFactors = FALSE
   ))
+}
+
+
+# The caution links of the single_trait programs (x$single_trait_pairs the tier
+# rule would link), single-trait side first: the evidence beyond the profile
+# first, then the measures. Empty when there are none or the result predates
+# them.
+.report_single_trait_pairs_table <- function(x) {
+  s <- x$single_trait_pairs
+  if (is.null(s) || nrow(s) == 0) {
+    return(data.frame())
+  }
+  s <- s[s$caution_link, , drop = FALSE]
+  if (nrow(s) == 0) {
+    return(data.frame())
+  }
+  # Put a single-trait program on side a (both sides are when both are single_trait).
+  flip <- !s$single_trait_a & s$single_trait_b
+  swap <- function(a, b) return(list(a = ifelse(flip, b, a), b = ifelse(flip, a, b)))
+  ids <- swap(as.character(s$program_id_a), as.character(s$program_id_b))
+  names_ab <- swap(s$trait_name_a, s$trait_name_b)
+  support <- swap(s$support_a, s$support_b)
+  look_ab <- .report_lookup_label(s, "ab")
+  look_ba <- .report_lookup_label(s, "ba")
+  looks <- swap(look_ab, look_ba)
+  label_b <- .program_display_label(ids$b, names_ab$b)
+  label_b <- ifelse(!is.na(support$b), paste0(label_b, " (single_trait)"), label_b)
+  num <- function(name, digits, fn = round) {
+    return(if (name %in% names(s)) fn(s[[name]], digits) else rep(NA, nrow(s)))
+  }
+  out <- data.frame(
+    single_trait_program = .program_display_label(ids$a, names_ab$a),
+    support = ifelse(is.na(support$a), "", support$a),
+    matches = label_b,
+    partner_family = ifelse(is.na(s$partner_family), "", s$partner_family),
+    match_basis = s$match_basis,
+    evidence = s$evidence,
+    tier = s$tier,
+    phi_traits = num("phi_traits", 3),
+    n_eff_traits = num("n_eff_traits", 1),
+    top_traits = .html_escape(ifelse(is.na(s$top_traits), "", s$top_traits)),
+    locus_status = s$locus_status,
+    shared_loci = ifelse(is.finite(s$overlap_k), sprintf("%d of %d", as.integer(s$overlap_k), as.integer(s$n_loci_universe)), ""),
+    # As text: knitr::kable() rounds numbers to a fixed number of decimals, which shows q = 3e-27 as 0.
+    overlap_q = ifelse(is.finite(s$overlap_q), formatC(s$overlap_q, format = "g", digits = 2), ""),
+    lookup_single_in_other = looks$a,
+    lookup_other_in_single = looks$b,
+    direction_profile = s$direction_profile,
+    stringsAsFactors = FALSE
+  )
+  rownames(out) <- NULL
+  return(out)
+}
+
+
+# The programs carried by another anchor of the comparison (x$single_trait_coanchor),
+# those with evidence first. Empty when there are none or the result predates them.
+.report_single_trait_coanchor_table <- function(x) {
+  co <- x$single_trait_coanchor
+  if (is.null(co) || nrow(co) == 0) {
+    return(data.frame())
+  }
+  look <- ifelse(
+    is.finite(co$lookup_score),
+    sprintf("%.2f (q %s, %d SNPs)", co$lookup_score, signif(co$lookup_q, 2), as.integer(co$lookup_n)),
+    ifelse(is.finite(co$lookup_n), sprintf("%d SNPs", as.integer(co$lookup_n)), "")
+  )
+  partner_name <- co$anchor_name
+  out <- data.frame(
+    program = .program_display_label(co$program_id, co$trait_name),
+    tier = co$tier,
+    carried_by = .html_escape(co$anchor_name),
+    share = sprintf("%.0f%%", 100 * co$anchor_share),
+    in_main_link = ifelse(co$main_link, "yes", ""),
+    evidence = co$evidence,
+    support = ifelse(is.na(co$support), "", co$support),
+    lookup_in_anchor = look,
+    anchor_program = ifelse(is.na(co$partner_program_id), "", .program_display_label(co$partner_program_id, partner_name)),
+    shared_loci = ifelse(is.finite(co$overlap_k), sprintf("%d of %d", as.integer(co$overlap_k), as.integer(co$n_loci_universe)), ""),
+    overlap_q = ifelse(is.finite(co$overlap_q), formatC(co$overlap_q, format = "g", digits = 2), ""),
+    stringsAsFactors = FALSE
+  )
+  rownames(out) <- NULL
+  return(out)
 }
 
 

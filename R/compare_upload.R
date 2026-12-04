@@ -3,8 +3,8 @@
 #'   the places they colocalize.
 #'
 #' For each coloc group containing both the upload and the trait, it gives the effect of each at the group's
-#' variant.  Both effects are read from the upload's own result, where they are on the same alleles, so
-#' their signs can be compared directly.
+#' variant.  Both effects are read from the upload's own result, at the coloc group's variant, so their
+#' signs can be compared directly.
 #' @param upload A GWAS upload result from [get_gwas()] or [trait()] with a GUID, fetched with
 #'   `include_associations = TRUE`
 #' @param trait_id The id of a trait in the GPMap, or the GUID of another GWAS upload that `upload` was

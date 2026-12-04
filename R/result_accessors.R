@@ -46,6 +46,10 @@ programs.gpmap_correspondence <- function(x, tiers = c("high", "medium"), ...) {
 #' @param x A [trait_correspondence()] result.
 #' @param tiers Tiers to keep. Defaults to `c("high", "medium")`; `NULL` keeps
 #'   every scored pair.
+#' @param single_trait If `TRUE`, also list the pairs with a single_trait
+#'   program (`x$single_trait_pairs`, a check to use with caution: see
+#'   [trait_correspondence()]), marked by `single_trait = TRUE` and with their
+#'   `evidence`. Defaults to `FALSE`.
 #' @param ... Unused.
 #' @return A data.frame, one row per program pair: the scores and tiers of
 #'   [compare_program_pairs_loadings()] (with `q_phi`, the permutation q-value
@@ -62,17 +66,27 @@ links <- function(x, ...) {
 
 #' @rdname links
 #' @export
-links.gpmap_correspondence <- function(x, tiers = c("high", "medium"), ...) {
+links.gpmap_correspondence <- function(x, tiers = c("high", "medium"), single_trait = FALSE, ...) {
   p <- x$pairs
+  if (isTRUE(single_trait)) {
+    p$single_trait <- rep(FALSE, nrow(p))
+    s <- x$single_trait_pairs
+    if (!is.null(s) && nrow(s) > 0) {
+      s$single_trait <- TRUE
+      p <- dplyr::bind_rows(p, s)
+    }
+  }
   if (!is.null(tiers)) {
     p <- p[p$tier %in% tiers, , drop = FALSE]
   }
   tier_levels <- c("high", "medium", "low", "none")
-  p <- p[order(match(p$tier, tier_levels), -abs(p$phi_traits)), , drop = FALSE]
+  caution <- if (isTRUE(single_trait)) p$single_trait else rep(FALSE, nrow(p))
+  p <- p[order(caution, match(p$tier, tier_levels), -abs(p$phi_traits)), , drop = FALSE]
   p$label_a <- .program_display_label(p$program_id_a, p$trait_name_a)
   p$label_b <- .program_display_label(p$program_id_b, p$trait_name_b)
   front <- c(
-    "label_a", "label_b", "tier", "profile_strength", "locus_status", "phi_traits", "q_phi",
+    "label_a", "label_b", "tier", if (isTRUE(single_trait)) c("single_trait", "evidence"),
+    "profile_strength", "locus_status", "phi_traits", "q_phi",
     "lookup_ab_score", "lookup_ab_q", "lookup_ba_score", "lookup_ba_q"
   )
   front <- intersect(front, names(p))

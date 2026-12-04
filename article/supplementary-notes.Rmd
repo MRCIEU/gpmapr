@@ -1,21 +1,24 @@
 ---
-title: "Supplementary notes: calibration of cross-trait links and support for single-trait programs"
+title: "Supplementary notes: calibration of cross-trait links, support for single-trait programs and the standard error of unobserved cells"
 output:
   rmarkdown::html_vignette:
     includes:
       in_header: ../vignettes/investigation-wide.html
 vignette: >
-  %\VignetteIndexEntry{Supplementary notes: calibration of cross-trait links and support for single-trait programs}
+  %\VignetteIndexEntry{Supplementary notes: calibration of cross-trait links, support for single-trait programs and the standard error of unobserved cells}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
 These notes continue the numbering of the Supplementary Information. Note 4
 describes how the profile-congruence cutoff that defines a cross-trait link
-(`phi_high`) was set to 0.80, and Note 5 describes the test that labels
+(`phi_high`) was set to 0.80, Note 5 describes the test that labels
 single-trait programs whose dominant trait is shared with the target trait
-beyond chance. Both analyses were run with gpmapr at commit `b5cbb98` of the
-`feature/coloc-consistency` branch, before the defaults were changed.
+beyond chance, and Note 6 describes how the decomposition depends on the
+standard error given to unobserved cells of the pleiotropy matrix. The analyses
+of Notes 4 and 5 were run with gpmapr at commit `b5cbb98` of the
+`feature/coloc-consistency` branch, before the defaults were changed, and those
+of Note 6 at commit `beb0059`.
 
 ## Supplementary Note 4: Calibration of the profile-congruence cutoff
 
@@ -400,17 +403,266 @@ power, and k_t counts colocalizing loci only. Power is limited for programs of
 a few loci, as the AD program carried by childhood-onset asthma shows. The
 null check used simulated background traits and a univariate design.
 
+## Supplementary Note 6: Sensitivity to the standard error of unobserved cells
+
+### The setting and the case for a larger value
+
+A cell of the pleiotropy matrix is observed only where a background trait
+colocalizes with the target trait at a locus. Its value is the trait's z-score,
+oriented to the target trait's risk allele and compressed with asinh, and it
+enters the empirical Bayes matrix factorisation (EBMF) with standard error 1.
+An unobserved cell enters as a zero with standard error σ~m~
+(`ebmf_missing_se`), which is 1 by default (Methods). Unobserved cells make up
+98% to 99% of each matrix (Supplementary Table 9), so σ~m~ decides how strongly
+the fit is shaped by where traits do not colocalize.
+
+With σ~m~ = 1, the absence of colocalization counts as a measurement of zero as
+precise as an observed z-score. There is a case for a larger value. A trait that
+does not colocalize at a locus may still have a modest effect there, too weak to
+be fine-mapped or to pass colocalization, and observed z-scores are rarely
+small: in the three matrices below, 95% of observed cells have |z| of at least
+3.0 to 4.3, and 90% of at least 3.8 to 4.9 (Supplementary Table 9). An
+unobserved cell is therefore consistent with |z| up to about 4 or 5, and a
+normal distribution that covers that range with 95% probability has a standard
+deviation of about 2 to 2.5. On this reading σ~m~ ≈ 2.5 describes an
+unobserved cell better than 1 does. In development, however, fits at
+σ~m~ = 2.5 were visibly worse, so we measured how σ~m~ changes the
+decomposition.
+
+**Supplementary Table 9.** The three matrices. Variants at which no background
+trait is observed are left out of the fit; the number in the fit is given in
+brackets.
+
+| Target | Background traits | Variants | Cells observed | Observed \|z\|, 5th percentile | 10th percentile | Median |
+|---|---|---|---|---|---|---|
+| T2D | 529 | 528 (415) | 2.0% | 3.0 | 3.8 | 6.3 |
+| BMI, body-size traits removed | 553 | 962 (504) | 0.75% | 4.0 | 4.7 | 6.1 |
+| BMI, all traits | 579 | 962 (890) | 2.0% | 4.3 | 4.9 | 6.3 |
+
+### Design
+
+We refitted three targets with `decompose_trait()` at σ~m~ = 0.5, 1, 1.5, 2,
+2.5, 3, 5 and 10, with every other setting at its default and two replicate
+refits: the T2D upload with its proxies removed, as in the univariate T2D
+vignette; BMI with its proxies and 40 body-size traits removed (run B of the
+univariate BMI vignette); and BMI with only its proxies removed (run A), which
+keeps the shared body-size axis (Supplementary Note 1). σ~m~ changes only the
+factorisation. The matrix, and with it the similarity test that assigns
+confidence tiers, is the same at every value. At σ~m~ = 10 an unobserved cell
+has 1% of the weight of an observed one, which approximates leaving unobserved
+cells out of the likelihood. Because the fitting software (flashier) receives
+σ~m~ = 1 as a single number and any other value as a matrix of standard
+errors, we also fitted σ~m~ = 0.999 and 1.001, to check that differences at 1
+did not come from the code path.
+
+For each fit we recorded:
+
+- the number of factors, and whether a global factor was removed;
+- the programs in each confidence tier, and the size and effective number of
+  traits of the high- and medium-confidence programs;
+- **observed support**: the share of a program's fitted signal
+  (|L~ik~ F~jk~| summed over traits *i* and member variants *j*) that falls on
+  observed cells, as the median over the high- and medium-confidence programs;
+- **imputed cells**: the number of unobserved cells given a fitted value
+  larger than 1 in absolute value, per observed cell;
+- **recovery**: how many of the high- and medium-confidence programs at
+  σ~m~ = 1 were matched by a program of any tier at the new value, with
+  Jaccard similarity of their member variants of at least 0.5.
+
+For T2D we also repeated the comparison with the eight clusters of Suzuki et
+al. [2] from the univariate T2D vignette. For each high- or medium-confidence
+program, the index variants of each cluster among the program's member variants
+were compared with random variant sets of the same size, with BH adjustment
+over programs and clusters [4]. Of the 1,289 index variants, 196 were matched
+in linkage disequilibrium to a variant of the matrix.
+
+### Results
+
+σ~m~ = 1 gave the most factors in all three targets, and the most high- and
+medium-confidence programs in T2D and in BMI without body-size traits
+(Supplementary Table 10); in BMI with all traits σ~m~ = 0.5 gave more, for a
+reason described below. The peak at 1 was not an effect of the code path. At
+σ~m~ = 0.999 and 1.001 the fits had 53 to 63 factors for T2D, 45 to 47 for BMI
+without body-size traits and 42 to 48 for BMI with all traits, against 61, 45
+and 48 at 1, and they recovered 18 to 20 of the 20, all 16 and all 5 programs
+at σ~m~ = 1. These fits also show how far a negligible change can move a fit:
+across the three values near 1, T2D had 53 to 63 factors and 16 to 22 high- or
+medium-confidence programs. Differences of a few programs between neighbouring
+values in Supplementary Table 10 are therefore not meaningful.
+
+**Supplementary Table 10.** Decompositions at each σ~m~. Factors are counted
+after any global factor is removed. Programs are given as high / medium /
+single-trait / low. Size (variants), effective traits and observed support are
+medians over the high- and medium-confidence programs. Imputed cells are
+unobserved cells with |fitted value| > 1 per observed cell. Recovered counts
+the high- and medium-confidence programs at σ~m~ = 1 that a program of any
+tier matched with Jaccard ≥ 0.5.
+
+| Target | σ~m~ | Factors | Global factor removed | Programs | Size | Effective traits | Observed support | Imputed cells | Recovered |
+|---|---|---|---|---|---|---|---|---|---|
+| T2D | 0.5 | 30 | no | 10 / 4 / 3 / 7 | 20 | 7.8 | 0.84 | 0.07 | 10 of 20 |
+| | 1 | 61 | no | 13 / 7 / 2 / 25 | 17 | 11.2 | 0.73 | 0.29 | 20 of 20 |
+| | 1.5 | 31 | no | 6 / 7 / 0 / 14 | 30 | 10.1 | 0.51 | 0.98 | 9 of 20 |
+| | 2 | 22 | yes | 2 / 3 / 1 / 15 | 17 | 26.1 | 0.34 | 1.51 | 3 of 20 |
+| | 2.5 | 17 | yes | 2 / 4 / 1 / 10 | 56 | 19.3 | 0.35 | 2.12 | 3 of 20 |
+| | 3 | 13 | yes | 3 / 1 / 0 / 9 | 81 | 18.2 | 0.28 | 2.83 | 0 of 20 |
+| | 5 | 11 | yes | 1 / 2 / 0 / 8 | 119 | 32.3 | 0.19 | 5.02 | 0 of 20 |
+| | 10 | 0 | yes | 0 / 0 / 0 / 0 | – | – | – | – | 0 of 20 |
+| BMI, body-size traits removed | 0.5 | 24 | no | 7 / 0 / 3 / 9 | 15 | 2.8 | 0.89 | 0.05 | 8 of 16 |
+| | 1 | 45 | no | 13 / 3 / 3 / 12 | 14 | 4.0 | 0.72 | 0.28 | 16 of 16 |
+| | 1.5 | 20 | no | 5 / 1 / 0 / 12 | 28.5 | 13.0 | 0.38 | 1.13 | 6 of 16 |
+| | 2 | 5 | no | 1 / 1 / 0 / 3 | 86 | 44.8 | 0.15 | 2.44 | 1 of 16 |
+| | 2.5 | 1 | yes | 0 / 1 / 0 / 0 | 37 | 211.0 | 0.29 | 1.21 | 0 of 16 |
+| | 3 | 0 | yes | 0 / 0 / 0 / 0 | – | – | – | – | 0 of 16 |
+| | 5 | 0 | yes | 0 / 0 / 0 / 0 | – | – | – | – | 0 of 16 |
+| | 10 | 0 | yes | 0 / 0 / 0 / 0 | – | – | – | – | 0 of 16 |
+| BMI, all traits | 0.5 | 24 | yes | 8 / 0 / 6 / 9 | 134 | 2.5 | 0.83 | 0.05 | 0 of 5 |
+| | 1 | 48 | yes | 4 / 1 / 7 / 29 | 46 | 3.0 | 0.75 | 0.51 | 5 of 5 |
+| | 1.5 | 21 | yes | 4 / 1 / 2 / 14 | 84 | 10.5 | 0.40 | 0.94 | 2 of 5 |
+| | 2 | 13 | yes | 1 / 2 / 0 / 10 | 57 | 15.5 | 0.27 | 1.39 | 2 of 5 |
+| | 2.5 | 14 | yes | 2 / 0 / 0 / 12 | 322 | 17.6 | 0.29 | 1.67 | 1 of 5 |
+| | 3 | 14 | yes | 2 / 0 / 0 / 12 | 303 | 21.3 | 0.25 | 2.11 | 0 of 5 |
+| | 5 | 10 | yes | 1 / 0 / 0 / 9 | 315 | 17.2 | 0.41 | 3.54 | 0 of 5 |
+| | 10 | 8 | yes | 0 / 0 / 0 / 8 | – | – | – | 5.85 | 0 of 5 |
+
+Above σ~m~ = 1, the fit placed more and more of its signal on cells that were
+never observed. The median observed support of high- and medium-confidence
+programs fell from 0.72–0.75 at σ~m~ = 1 to 0.38–0.51 at 1.5 and 0.15–0.35 at
+2 and 2.5. At σ~m~ = 1 the fit gave a fitted value above 1 to 0.28 to 0.51
+unobserved cells for every observed cell; at 1.5 it gave about one (0.94 to
+1.13), and at 2.5 between 1.2 and 2.1. From σ~m~ = 1.5 upwards, then, the fit
+asserted more associations that had not colocalized than it was given.
+
+Programs merged and spread over more traits. By σ~m~ = 1.5 the number of
+factors had halved in every target (31, 20 and 21), and at 2.5 the high- and
+medium-confidence programs numbered 6 in T2D (against 20 at σ~m~ = 1), 1 in
+BMI without body-size traits (16) and 2 in BMI with all traits (5). The
+programs that remained were larger (median 56 against 17 variants in T2D, and
+322 against 46 in BMI with all traits) and loaded on more traits (median
+effective traits 19 against 11 in T2D, and 211 against 4 in BMI without
+body-size traits). At σ~m~ = 2.5 in T2D, the glycaemic program absorbed age at
+menarche (72 variants), the fat-free mass program merged with height
+(98 variants), sex hormone-binding globulin (SHBG) merged with HDL cholesterol
+and liver enzymes (74 variants), and a lipid program loaded on 212 traits
+(counting traits with lfsr < 0.02). In
+BMI without body-size traits, menarche merged with C-reactive protein,
+reticulocytes with waist-hip ratio, and educational attainment with overall
+health rating at σ~m~ = 1.5; at 2, two programs of 113 and 59 variants loaded
+on 74 and 102 traits; and at 2.5, one lipid factor loading on 320 traits
+remained beside a removed global factor. At σ~m~ = 2.5, 3 of the 20 T2D
+programs at σ~m~ = 1 were recovered, none of the 16 in BMI without body-size
+traits and 1 of the 5 in BMI with all traits.
+
+At the upper end of the range the fit collapsed. At σ~m~ = 10 in T2D, and from
+σ~m~ = 3 in BMI without body-size traits, it consisted of a single global
+factor, which was removed, leaving no programs. In BMI with all traits,
+σ~m~ = 10 gave eight programs, all low-confidence: their member variants were
+less alike than random variant sets of the same size (similarity z −3.6 to
+−1.1), and 5% to 15% of their fitted signal fell on observed cells. This is
+the collapse into one broad factor described in Supplementary Note 1 for a fit
+that ignores unobserved cells.
+
+The comparison with Suzuki's clusters, which does not depend on the σ~m~ = 1
+fit, ranked the values in the same order (Supplementary Table 11). At
+σ~m~ = 1, 12 of the 20 high- and medium-confidence programs were enriched for
+the index variants of a cluster (11 and 9 at σ~m~ = 0.999 and 1.001),
+covering the Beta cell +PI, Lipodystrophy and Obesity clusters. The count fell
+to 5 at σ~m~ = 1.5 and to 2 or 3 at 2 to 5, and no program was enriched for
+the Obesity cluster from σ~m~ = 2. Lipodystrophy and Beta cell +PI remained
+enriched up to σ~m~ = 5, each in one or two larger programs.
+
+**Supplementary Table 11.** T2D programs enriched for the index variants of a
+Suzuki cluster. A program is counted when its top cluster (the smallest p
+among clusters with at least two matched index variants in the program) has
+q ≤ 0.05.
+
+| σ~m~ | High- and medium-confidence programs | Enriched for a cluster | Clusters |
+|---|---|---|---|
+| 0.5 | 14 | 6 | Lipodystrophy, Obesity |
+| 1 | 20 | 12 | Beta cell +PI, Lipodystrophy, Obesity |
+| 1.5 | 13 | 5 | Beta cell +PI, Lipodystrophy, Obesity |
+| 2 | 5 | 3 | Beta cell +PI, Lipodystrophy |
+| 2.5 | 6 | 3 | Beta cell +PI, Lipodystrophy |
+| 3 | 4 | 3 | Beta cell +PI, Lipodystrophy |
+| 5 | 3 | 2 | Beta cell +PI, Lipodystrophy |
+| 10 | 0 | 0 | – |
+
+Below 1, the fit moved the other way. At σ~m~ = 0.5 it gave few unobserved
+cells a fitted value above 1 (0.05 to 0.07 per observed cell), and its programs
+had 83% to 89% of their signal on observed cells. But it had about half as
+many factors as at 1 (24 to 30), and it reproduced less of the observed data:
+the share of the sum of squares of the observed cells that the fit reproduced
+fell from 0.58–0.85 at σ~m~ = 1 to 0.54–0.66. Its programs followed blocks of
+traits that are observed together. In BMI with all traits, all eight
+high-confidence programs at σ~m~ = 0.5 were body-size measures (fat mass,
+fat-free mass and impedance) of 55 to 162 variants, which divided the shared
+body-size axis instead of separating mechanisms, and none matched a program at
+σ~m~ = 1. In BMI without body-size traits, the programs for menarche, age at
+first sexual intercourse, educational attainment, blood pressure, SHBG and
+lipids were kept, height became a single-trait program, and the programs for
+smoking, sleep timing, cognition and waist-hip ratio were lost. In T2D the
+glycaemic program became a single-trait program, and the enrichment for the
+Beta cell +PI cluster went with it.
+
+### Why the spread of observed z-scores is the wrong guide
+
+The case for σ~m~ ≈ 2.5 treats an unobserved cell as a noisy measurement of a
+small effect, missing at random given its size. It is not missing at random:
+a cell is unobserved because the trait did not colocalize, and which traits
+colocalize at which loci is most of the information that separates programs in
+a matrix that is 98% to 99% unobserved (Supplementary Note 1). In the EBMF
+likelihood, σ~m~ sets the cost of a factor that predicts signal where nothing
+colocalized. At σ~m~ = 1 that cost equals the cost of missing an observed
+association of the same size, so a factor has to be supported by cells that
+are observed together. As σ~m~ grows the cost falls with 1/σ~m~^2^. A single
+factor can then explain two groups of variants with different colocalizing
+traits by imputing the cells between them: the groups merge, the factor loads
+on the union of their traits, and a factor spanning most of the target's
+variants appears and is removed as global (in T2D from σ~m~ = 2, and in BMI
+without body-size traits from 2.5). Below 1 the cost is higher than that of missing
+an observed association, and the fit describes only blocks of traits observed
+together, which in BMI are the body-size measures. σ~m~ therefore weights the
+information carried by absence rather than estimating a measurement error, and
+the spread of the observed z-scores does not determine it.
+
+### Choice of 1
+
+We keep σ~m~ = 1. It gave the most factors in all three targets, the most high-
+and medium-confidence programs in the two targets whose background traits are
+not dominated by one axis, and in T2D the most programs enriched for Suzuki's
+clusters, with about three-quarters of each program's fitted signal on observed
+cells. Values within 0.001 of it reproduced its programs. Values above 1 traded
+observed support for imputed associations and merged programs, and values below
+1 lost programs whose traits are observed together at only some of their
+variants.
+
+### Limitations
+
+The analysis covers two target traits, and only T2D has an external benchmark.
+Recovery is measured against the σ~m~ = 1 fit and so favours it by
+construction. The tier counts and the Suzuki enrichment do not use that fit,
+but the similarity test behind the tiers counts unobserved cells as zero,
+which is closer to the assumption of σ~m~ = 1 than to larger values. The grid
+is coarse between 0.5 and 1.5, where the number of factors changes fastest, so
+the best value need not be exactly 1, and each value was fitted once. σ~m~ is
+defined relative to the standard error of 1 given to observed cells on the
+compressed scale, so a different compression would change the comparison.
+
 ## Reproducibility
 
-The sensitivity analysis used `relink()` on the saved comparisons. The
-replications and simulations (Supplementary Note 4) and the null check and
-real-data overlap tests (Supplementary Note 5) were run with the analysis
-scripts `calibrate_phi.R` and `single_trait_check.R` of the project's analysis
-folder, which call `decompose_trait()`, `trait_correspondence()` and the
-multi-trait simulation vignette; their outputs are the files
-`replication_pairs.csv`, `simulation_sweep.csv`, `null_summary.csv`,
-`null_programs.csv` and `real_programs.csv`. The overlap test is implemented
-in `single_trait_support()`.
+The sensitivity of links to the cutoff (Supplementary Note 4) used `relink()`
+on the saved comparisons. The replications and simulations (Supplementary
+Note 4) and the null check and real-data overlap tests (Supplementary Note 5)
+were run with the analysis scripts `calibrate_phi.R` and `single_trait_check.R`
+of the project's analysis folder, which call `decompose_trait()`,
+`trait_correspondence()` and the multi-trait simulation vignette; their outputs
+are the files `replication_pairs.csv`, `simulation_sweep.csv`,
+`null_summary.csv`, `null_programs.csv` and `real_programs.csv`. The overlap
+test is implemented in `single_trait_support()`. The refits at each value of
+`ebmf_missing_se` (Supplementary Note 6) were run with the analysis script
+`missing_se_sensitivity.R`, which calls `decompose_trait()`; its outputs are
+the files `data_spread.csv`, `fit_summary.csv`, `programs.csv`,
+`reference_matches.csv` and `suzuki_cells.csv`.
 
 ## References
 

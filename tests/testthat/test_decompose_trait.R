@@ -117,8 +117,30 @@ test_that("print and plots of a decomposition", {
   }
   expect_s3_class(plot_program_profile(d, programs(d)$program[1]), "ggplot")
   expect_s3_class(plot_program_enrichment(d, "pathways"), "ggplot")
+  expect_s3_class(plot_program_enrichment(d, "tissues", p_suggestive = 0.05), "ggplot")
   expect_error(plot_program_profile(d, 999), "no extracted profile")
   expect_error(plot_families(d), "trait_correspondence")
+})
+
+test_that("the report lists leading tissues and counts programs with hits", {
+  d <- simulated_decompositions()[[1]]
+  leads <- .report_suggestive_hits(d, "tissues")
+  expect_type(leads, "character")
+  expect_true(all(names(leads) %in% as.character(programs(d)$program)))
+  tissues <- annotation(d, "tissues")
+  lead_programs <- if (nrow(tissues) == 0) character(0) else {
+    keep <- tissues$program %in% as.character(programs(d)$program) & tissues$p < 0.05 & tissues$enrichment > 0
+    unique(as.character(tissues$program[keep]))
+  }
+  expect_setequal(names(leads), lead_programs)
+  # Every listed lead is at most three tissues, each with its p-value.
+  expect_true(all(lengths(strsplit(leads, "<br>", fixed = TRUE)) <= 3))
+  expect_true(all(grepl("(p = ", leads, fixed = TRUE)))
+  n <- .report_n_programs_with_hits(d, "tissues")
+  expect_true(n >= 0 && n <= nrow(programs(d)))
+  d$annotation <- NULL
+  expect_identical(.report_n_programs_with_hits(d, "tissues"), 0L)
+  expect_length(.report_suggestive_hits(d, "tissues"), 0)
 })
 
 test_that("results do not depend on cores or the caller's random state", {

@@ -115,3 +115,71 @@ test_that("print and plots of a correspondence", {
   expect_s3_class(program_cards(x), "data.frame")
   expect_error(plot_programs(x), "decompose_trait")
 })
+
+test_that("single_trait programs are scored apart, as a check to use with caution", {
+  ds <- simulated_decompositions()
+  # Relabel the first trait's first valid program single_trait, as decompose_trait() would,
+  # and take it out of the extraction the links are built from.
+  d <- ds[[1]]
+  valid <- d$programs$program_id[d$programs$confidence_tier %in% c("high", "medium")]
+  pid <- valid[1]
+  d$programs$confidence_tier[d$programs$program_id == pid] <- "single_trait"
+  for (part in c("loadings", "profiles", "programs")) {
+    d$extraction[[part]] <- d$extraction[[part]][d$extraction[[part]]$program_id != pid, , drop = FALSE]
+  }
+  d$loadings <- d$extraction$loadings
+  d$profiles <- d$extraction$profiles
+  traits <- list(d, ds[[2]])
+  with_st <- trait_correspondence(traits, settings = fast_settings(), annotate = FALSE, lookup = FALSE, verbose = FALSE)
+  without <- trait_correspondence(traits, settings = fast_settings(), annotate = FALSE, lookup = FALSE,
+                                  single_trait = FALSE, verbose = FALSE)
+
+  # Nothing else changes.
+  expect_identical(with_st$pairs, without$pairs)
+  expect_identical(with_st$families, without$families)
+  expect_null(without$single_trait_pairs)
+
+  st <- with_st$single_trait_pairs
+  partners <- ds[[2]]$programs$program_id[ds[[2]]$programs$confidence_tier %in% c("high", "medium", "single_trait")]
+  expect_equal(nrow(st), length(partners))
+  expect_true(all(st$program_id_a == pid | st$program_id_b == pid))
+  expect_true(all(st$evidence %in% c("loci agree", "shared loci", "lookup", "loci disagree", "profile only")))
+  expect_identical(st$caution_link, st$tier %in% c("high", "medium") | st$evidence == "shared loci")
+  expect_identical(is.na(st$match_basis), !st$caution_link)
+  expect_true(all(st$overlap_k <= pmin(st$n_claimed_a, st$n_claimed_b)))
+  expect_equal(st$overlap_q, stats::p.adjust(st$overlap_p, "BH"))
+  expect_s3_class(with_st$single_trait_coanchor, "data.frame")
+  expect_true(all(c("anchor_id", "anchor_share", "main_link", "evidence", "caution_link") %in%
+                    names(with_st$single_trait_coanchor)))
+  expect_true(all(st$single_trait_a[st$program_id_a == pid]))
+  eligible <- is.finite(st$phi_traits) & abs(st$phi_traits) >= with_st$settings$phi_low & is.finite(st$p_concordance)
+  expect_equal(st$q_concordance[eligible], stats::p.adjust(st$p_concordance[eligible], "BH"))
+
+  # The same from a saved result, and through relink().
+  added <- add_single_trait_pairs(without, lookup = FALSE, verbose = FALSE)
+  expect_identical(added$pairs, without$pairs)
+  expect_equal(added$single_trait_pairs, st)
+  expect_equal(relink(with_st)$single_trait_pairs, st)
+  loose <- relink(with_st, list(phi_high = 0.3, phi_low = 0.2))
+  expect_true(sum(loose$single_trait_pairs$caution_link) >= sum(st$caution_link))
+
+  l <- links(with_st, tiers = NULL, single_trait = TRUE)
+  expect_equal(sum(l$single_trait), nrow(st))
+  expect_equal(names(l)[4:5], c("single_trait", "evidence"))
+  expect_false("single_trait" %in% names(links(with_st)))
+  expect_output(print(with_st), "Single-trait programs \\(use with caution\\)")
+  expect_error(add_single_trait_pairs(list()), "trait_correspondence")
+})
+
+test_that("the claimed-locus overlap is a hypergeometric test over the loci both traits carry", {
+  loci <- list(
+    claimed = list("a:1" = c("l1", "l2", "l3", "x9"), "b:1" = c("l1", "l2", "l3", "l4")),
+    universe = list(a = paste0("l", 1:10), b = c(paste0("l", 1:10), "y1"))
+  )
+  o <- gpmapr:::.claimed_locus_overlap(loci, "a:1", "b:1", "a", "b")
+  expect_equal(o$n_loci_universe, 10L)
+  expect_equal(c(o$n_claimed_a, o$n_claimed_b, o$overlap_k), c(3L, 4L, 3L))
+  expect_equal(o$overlap_p, stats::phyper(2, 3, 7, 4, lower.tail = FALSE))
+  none <- gpmapr:::.claimed_locus_overlap(loci, "a:1", "missing", "a", "b")
+  expect_equal(none$overlap_p, 1)
+})

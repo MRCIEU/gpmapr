@@ -1,5 +1,29 @@
 # gpmapr (development version)
 
+* Two uploaded GWASes compared with each other now have their shared loci
+  matched from GPMap's own coloc records first (each upload's rows for the
+  other, by study extraction), as an upload and an existing trait already
+  were, and by variant and LD only for the rest. GPMap keeps these records in
+  both directions since genotype-phenotype-api #115, so the match no longer
+  depends on upload order.
+* Reports (`create_report()`): tables have cell padding and row rules, so rows
+  no longer run together. In a decomposition, the category, tissue and
+  pathway enrichment figures are drawn only when two or more programs have
+  something to show. A program with no tissue hit lists its leading tissues
+  (positive enrichment, nominal p < 0.05, up to three, marked "n.s.") on its
+  card, and the tissue figure draws them as hollow points
+  (`plot_program_enrichment(p_suggestive = )`). In a correspondence, the
+  single-trait matches move under Links ("Links involving single-trait
+  programs") with a note on how to read them, and with `include_traits = TRUE`
+  each trait's decomposition sits in a collapsed block under "Traits", titled
+  by the trait.
+* `module_rg()` no longer describes or treats GPMap upload results as being on
+  a different allele from GPMap's own traits: GPMap now reports upload
+  associations on the same allele as the rest of the map
+  (genotype-phenotype-map #181). For a pair with an upload, both effects are
+  still read from one upload's coloc table, now because there they sit at the
+  same variant; a pair of uploads is read from either upload's table, as
+  GPMap compares uploads in both directions (genotype-phenotype-api #115).
 * New `decompose_trait()` decomposes a trait's SNPs into overlapping
   biological programs from one call (proxy and duplicate trait removal, EBMF
   fit, confidence tiers and annotation), and `trait_correspondence()` links
@@ -30,6 +54,22 @@
   every single_trait program `enriched`, `not_enriched` or `untested`
   (`single_trait_support` in `programs()`); the tier is unchanged and the
   reports list the label. `decompose_trait()` gains `coloc_counts`.
+* `trait_correspondence()` also scores the single_trait programs against the
+  other traits' programs (`single_trait = TRUE`), as a check to use with
+  caution: `x$single_trait_pairs` has the same measures and tier rule, BH
+  over these pairs alone (loci compared unsigned), the lookup of their SNPs,
+  an exact test of the loci both programs claim (`overlap_q`), and the
+  `evidence` beyond the profile (`"loci agree"`, `"shared loci"`, `"lookup"`,
+  `"loci disagree"`, `"profile only"`). A pair is a caution link when the tier
+  rule would link it or when its programs share claimed loci beyond chance.
+  Programs carried by another anchor, which phi cannot match, are listed with
+  their evidence in `x$single_trait_coanchor`. None of it changes a tier, link
+  or family; `links(x, single_trait = TRUE)` lists the caution links and the
+  correspondence report has tables of both.
+  New `add_single_trait_pairs()` adds them to a saved result without
+  rescoring anything else, and `compare_program_pairs_loadings()` gains
+  `bridges` (reuse) and `focus_programs` (score only pairs with these
+  programs).
 * `get_gwas(include_summary_stats = TRUE)` works again: the API now serves the
   summary statistics file itself rather than a link to it. The file is
   downloaded once per session.

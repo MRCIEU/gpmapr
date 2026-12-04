@@ -784,8 +784,9 @@ test_that("module_rg reads an upload pair's effects from the upload's own table"
   partner <- effect + stats::rnorm(12, 0, 0.02)
   cg <- list()
   cg[[guid]] <- upload_coloc_table(guid, "1992", loci_up, effect, partner)
-  # The partner's own table: same variants, but half of them reported on the
-  # other allele. Reading the partner's effect from here would scramble rg.
+  # The partner's own table holds different numbers (here half the signs are
+  # scrambled), so rg > 0.9 shows the effects came from the upload's table,
+  # where both traits sit in the same coloc group.
   cg[["1992"]] <- data.frame(
     coloc_group_id = loci_ex, variant_id = paste0("v", 1:12), trait_id = "1992",
     beta = partner * rep(c(1, -1), 6), se = 0.05, stringsAsFactors = FALSE
@@ -933,6 +934,52 @@ test_that(".build_locus_bridge matches an upload to an existing trait by its own
 })
 
 
+test_that(".build_locus_bridge matches two uploads by their coloc records of each other", {
+  ga <- "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+  gb <- "bbbbbbbb-cccc-dddd-eeee-ffffffffffff"
+  # A's loci a1-a4; B's loci b1-b4. A's table records B (source "upload", B's own
+  # extractions 801, 802) in a1 and a2; B's table records A (A's extraction 701) in b3,
+  # which A's table missed. a4 / b4 are only reachable by exact variant. A's leads at a1
+  # differ from B's lead at b1 and have no LD row (r NA); a2 / b2 share a lead (r 1).
+  # B's table also has an existing trait with extraction id 801, which must not match.
+  cg_a <- data.frame(
+    trait_id = c(ga, ga, ga, ga, gb, gb),
+    coloc_group_id = c("a1", "a2", "a3", "a4", "a1", "a2"),
+    variant_id = c("100", "200", "300", "400", "110", "200"),
+    source = "upload",
+    study_extraction_id = c(701, 702, 703, 704, 801, 802),
+    stringsAsFactors = FALSE
+  )
+  cg_b <- data.frame(
+    trait_id = c(gb, gb, gb, gb, ga, "1992"),
+    coloc_group_id = c("b1", "b2", "b3", "b4", "b3", "b1"),
+    variant_id = c("110", "200", "310", "400", "300", "999"),
+    source = c("upload", "upload", "upload", "upload", "upload", "existing"),
+    study_extraction_id = c(801, 802, 803, 804, 703, 801),
+    stringsAsFactors = FALSE
+  )
+  no_ld <- function(variant_ids) {
+    return(list(lds = data.frame(lead_variant_id = numeric(0), proxy_variant_id = numeric(0),
+                                 ld_block_id = numeric(0), r = numeric(0))))
+  }
+  m <- gpmapr:::.upload_pair_matches(cg_a, cg_b, ga, gb)
+  expect_equal(m$cg_b[match(c("a1", "a2", "a3"), m$cg_a)], c("b1", "b2", "b3"))
+  expect_false(anyDuplicated(m$cg_a) > 0 || anyDuplicated(m$cg_b) > 0)
+
+  bridge <- gpmapr:::.build_locus_bridge(cg_a, cg_b, ga, gb, ld_proxies_fn = no_ld)
+  expect_equal(
+    bridge$coloc_group_id_b[match(c("a1", "a2", "a3", "a4"), bridge$coloc_group_id_a)],
+    c("b1", "b2", "b3", "b4")
+  )
+  expect_true(is.na(bridge$r[bridge$coloc_group_id_a == "a1"]))
+  expect_equal(bridge$r[bridge$coloc_group_id_a == "a2"], 1)
+
+  # Upload <-> existing matching is unchanged: an existing trait's rows are not used for
+  # an upload pair, and compared-upload rows are not used for an existing trait.
+  expect_equal(nrow(gpmapr:::.study_extraction_matches(cg_b, cg_a, gb, ga)), 0L)
+})
+
+
 test_that("module_rg drops upload loci the partner has no row for in the upload's table", {
   guid <- "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
   loci_up <- paste0("u", 1:16)
@@ -972,4 +1019,92 @@ test_that("module_rg drops upload loci the partner has no row for in the upload'
   expect_equal(res$n_loci_rg, 12L)
   expect_equal(res$n_allele_mismatch, 4L)
   expect_true(res$rg > 0.9)
+})
+
+
+test_that("module_rg reads a pair of uploads from either upload's table", {
+  guid_a <- "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+  guid_b <- "bbbbbbbb-cccc-dddd-eeee-ffffffffffff"
+  loci_a <- paste0("a", 1:12)
+  loci_b <- paste0("b", 1:12)
+  set.seed(11)
+  shared <- rep(1.5, 12)
+  a <- make_program(guid_a, 1, loci_a, shared + stats::rnorm(12, 0, 0.05), rep(TRUE, 12),
+                    paste0("f", 1:10), stats::rnorm(10))
+  b <- make_program(guid_b, 1, loci_b, shared + stats::rnorm(12, 0, 0.05), rep(TRUE, 12),
+                    paste0("f", 1:10), stats::rnorm(10))
+  effect <- stats::rnorm(12, 0, 0.2)
+  partner <- effect + stats::rnorm(12, 0, 0.02)
+  # Each upload's own table at its own lead variants, which differ from the
+  # other upload's, so no locus has both traits at a common variant there.
+  own_a <- data.frame(coloc_group_id = loci_a, variant_id = paste0("va", 1:12), trait_id = guid_a,
+                      beta = effect, se = 0.05, stringsAsFactors = FALSE)
+  own_b <- data.frame(coloc_group_id = loci_b, variant_id = paste0("vb", 1:12), trait_id = guid_b,
+                      beta = partner, se = 0.05, stringsAsFactors = FALSE)
+  bridge <- data.frame(
+    trait_a = guid_a, trait_b = guid_b,
+    coloc_group_id_a = loci_a, coloc_group_id_b = loci_b,
+    r = 0.95, stringsAsFactors = FALSE
+  )
+  bridges <- stats::setNames(list(bridge), gpmapr:::.locus_bridge_key(guid_a, guid_b))
+  pairs <- data.frame(
+    program_id_a = paste0(guid_a, ":1"), program_id_b = paste0(guid_b, ":1"),
+    trait_id_a = guid_a, trait_id_b = guid_b, linked = TRUE,
+    stringsAsFactors = FALSE
+  )
+
+  # Both tables hold the other upload's rows (GPMap compares uploads both ways).
+  cg <- list()
+  cg[[guid_a]] <- upload_coloc_table(guid_a, guid_b, loci_a, effect, partner)
+  cg[[guid_b]] <- rbind(own_b, data.frame(
+    coloc_group_id = loci_b, variant_id = paste0("vb", 1:12), trait_id = guid_a,
+    beta = effect, se = 0.05, stringsAsFactors = FALSE
+  ))
+  rg <- module_rg(pairs, program_data = list(a, b), coloc_groups = cg, bridges = bridges)
+  expect_equal(rg$n_loci_rg, 12L)
+  expect_equal(rg$n_allele_mismatch, 0L)
+  expect_true(rg$rg > 0.9)
+
+  # Only upload B's table holds the pair: it is used instead.
+  cg_b_only <- list()
+  cg_b_only[[guid_a]] <- own_a
+  cg_b_only[[guid_b]] <- cg[[guid_b]]
+  rg_b <- module_rg(pairs, program_data = list(a, b), coloc_groups = cg_b_only, bridges = bridges)
+  expect_equal(rg_b$n_loci_rg, 12L)
+  expect_equal(rg_b$rg, rg$rg, tolerance = 1e-8)
+
+  # Neither table holds the other upload: no common variant, nothing estimated.
+  cg_none <- list()
+  cg_none[[guid_a]] <- own_a
+  cg_none[[guid_b]] <- own_b
+  rg_none <- module_rg(pairs, program_data = list(a, b), coloc_groups = cg_none, bridges = bridges)
+  expect_equal(rg_none$n_loci_rg, 0L)
+  expect_equal(rg_none$n_allele_mismatch, 12L)
+})
+
+
+test_that("focus_programs scores only the pairs with those programs, and bridges passed in are kept", {
+  loci <- paste0("g", 1:20)
+  feats <- paste0("f", 1:10)
+  ll <- c(rep(1.5, 10), rep(0, 10))
+  set.seed(3)
+  a1 <- make_program("t1", 1, loci, ll, ll > 0, feats, prof_shared)
+  a2 <- make_program("t1", 2, loci, ll, ll > 0, feats, stats::rnorm(10))
+  a <- list(loadings = rbind(a1$loadings, a2$loadings), profiles = rbind(a1$profiles, a2$profiles))
+  b <- make_program("t2", 1, loci, ll, ll > 0, feats, prof_shared)
+  all <- compare_program_pairs_loadings(list(a, b), n_perm = 200, seed = 1)$pairs
+  focus <- compare_program_pairs_loadings(list(a, b), n_perm = 200, seed = 1, focus_programs = "t1:2")$pairs
+  expect_equal(nrow(all), 2L)
+  expect_equal(nrow(focus), 1L)
+  expect_equal(focus$program_id_a, "t1:2")
+  expect_equal(focus$phi_traits, all$phi_traits[all$program_id_a == "t1:2"])
+  # The BH adjustment runs over the focused pairs alone.
+  expect_equal(focus$q_phi, focus$p_phi)
+
+  stub <- list(placeholder = data.frame(trait_a = "t1", trait_b = "t2"))
+  kept <- compare_program_pairs_loadings(list(a, b), n_perm = 50, seed = 1, bridges = stub)
+  expect_identical(kept$bridges, stub)
+  none <- compare_program_pairs_loadings(list(a, b), n_perm = 50, seed = 1, focus_programs = "absent", bridges = stub)
+  expect_equal(nrow(none$pairs), 0L)
+  expect_identical(none$bridges, stub)
 })

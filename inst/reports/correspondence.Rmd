@@ -20,6 +20,8 @@ direction_table <- gpmapr:::.report_direction_table(x)
 family_table <- gpmapr:::.report_family_table(x)
 excluded_table <- gpmapr:::.report_excluded_table(gpmapr::excluded(x))
 single_trait_table <- gpmapr:::.report_single_trait_table(x$decompositions)
+single_trait_pairs_table <- gpmapr:::.report_single_trait_pairs_table(x)
+single_trait_coanchor_table <- gpmapr:::.report_single_trait_coanchor_table(x)
 biology <- gpmapr::annotation(x, "summary")
 ```
 
@@ -134,6 +136,69 @@ if (nrow(direction_table) > 0) {
 }
 ```
 
+### Links involving single-trait programs
+
+```{r results = "asis"}
+if (is.null(x$single_trait_pairs)) {
+  cat(
+    "Single-trait programs were not scored against the other traits' programs in this ",
+    "result (`single_trait = FALSE`, or a result from before this was added; ",
+    "`add_single_trait_pairs()` adds them without refitting).\n\n", sep = ""
+  )
+} else {
+  cat(
+    "<div class=\"caveat\">\n\n",
+    "**Read these as leads, not links.** A single-trait program rests on one background ",
+    "trait, so its profile says only that the anchor shares loci with that trait. A match ",
+    "says both anchors share loci with the same trait, which may be one shared mechanism ",
+    "or two separate routes to that trait. Single-trait programs also arise by chance more ",
+    "often than multi-trait ones (in the null simulations most chance programs were single ",
+    "trait), and the tier rule was calibrated on multi-trait profiles. Weigh each match by ",
+    "its `evidence`: **loci agree**, **shared loci** and **lookup** tie it to the same ",
+    "variants; **profile only** ties it only to the same trait. These matches change no ",
+    "tier, link or family.\n\n</div>\n\n", sep = ""
+  )
+  cat(
+    "The single-trait programs were scored against the other traits' programs apart from ",
+    "the links above. A match ",
+    "is either a pair the tier rule would link (`match_basis` **profile**) or a pair ",
+    "whose programs claim more of the loci both traits carry than chance, whatever its ",
+    "profile (**loci**: a one-trait profile misses a partner that spreads the same ",
+    "biology over related traits). `evidence` says what ",
+    "else supports it: **loci agree** (both programs load the same shared loci beyond ",
+    "chance; signs are ignored, since a single-trait program's SNP loadings follow its ",
+    "one trait's direction at each locus), **shared loci** (`shared_loci` of the loci ",
+    "both traits carry, `overlap_q`), **lookup** (the program's SNPs move the other ",
+    "trait, in the direction of `phi_traits`), **loci disagree**, or **profile only**. ",
+    "`support` is the single-trait program's own overlap test (see Single-trait programs ",
+    "below), and `partner_family` the family the other program belongs to.\n\n", sep = ""
+  )
+  if (nrow(single_trait_pairs_table) == 0) {
+    cat("No single-trait program matches a program of another trait.\n\n")
+  } else {
+    cat('<div class="table-wrap">')
+    print(knitr::kable(single_trait_pairs_table, format = "html",
+                       caption = "Single-trait programs matched across traits"))
+    cat("</div>")
+  }
+  if (nrow(single_trait_coanchor_table) > 0) {
+    cat(
+      "\n\n**Programs carried by another anchor.** These programs put at least half of ",
+      "their trait loading on another trait of this comparison, which `phi_traits` leaves ",
+      "out, so they cannot be matched on their profile: they are the direct sharing ",
+      "between the two anchors. `evidence`: **enriched** (the single-trait overlap test ",
+      "below), **lookup** (the program's SNPs move that anchor, in the direction of its ",
+      "loading), **shared loci** (the anchor's own program claiming most of the same loci, ",
+      "`overlap_q`). A program `in_main_link` is linked above through its other traits.\n\n", sep = ""
+    )
+    cat('<div class="table-wrap">')
+    print(knitr::kable(single_trait_coanchor_table, format = "html",
+                       caption = "Programs carried by another anchor of the comparison"))
+    cat("</div>")
+  }
+}
+```
+
 ## Families
 
 Links are grouped into families by community detection on the link graph
@@ -190,7 +255,8 @@ if (is.null(x$family_enrichment)) {
 
 Programs resting on one background trait are not linked across traits (a
 profile carried by one trait matches any other program either almost perfectly
-or not at all). Each one's dominant trait is instead tested for colocalizing
+or not at all); their matches are listed separately, as leads, under Links.
+Each one's dominant trait is tested for colocalizing
 with the anchor at more loci than its genome-wide number of loci predicts;
 **enriched** programs describe sharing with that trait beyond chance, and a
 `co_anchor` program is carried by another trait of this comparison.
@@ -207,11 +273,25 @@ if (nrow(single_trait_table) == 0) {
 
 ## Reading the results
 
-- **Profile first, loci second.** Two traits that share few fine-mapped loci
-  can still share programs; their links are usually `too_few_loci`.
-- **`too_few_loci` and `disagree` differ.** The first means the loci cannot
-  check the profile match; the second that they were checked and the shared
-  SNPs do not carry both programs.
+- **Profile first, loci second.** `phi_traits` compares the two programs'
+  trait loadings (`L`) over the background traits both fits carry, so every
+  pair has one. `alignment` compares their SNP loadings (`F`), which is only
+  possible at loci the two traits share, often a handful. Two traits that
+  share few fine-mapped loci can still share programs; their links are
+  usually `too_few_loci`.
+- **`too_few_loci` means the loci abstain.** A strong profile match with too
+  few shared loci is still a link (medium); it cannot be high, and a moderate
+  match cannot be rescued. The check needs about `r s$min_eff_loci` loci that
+  both programs load on (`min_eff_loci`) because, oriented to their anchors'
+  risk alleles, two programs agree almost automatically on one or two loci
+  (`alignment` near 1).
+- **What the loci add.** A strong `phi_traits` says the two programs look the
+  same through the background traits; it cannot say whether the same variants
+  carry them. Agreeing loci (high) pin the link to the same variants, a shared
+  genetic mechanism; a medium link may also be two look-alike mechanisms
+  carried by different variants. `disagree` (low) means the loci were checked
+  and the shared SNPs do not carry both programs, which catches strong
+  matches carried by near-duplicate traits rather than shared biology.
 - **Read `top_traits`.** Near-duplicate traits each count separately, so check
   the names, not just `n_eff_traits`.
 - **The profile sign is a direction.** Each trait is oriented to its own risk
@@ -233,8 +313,35 @@ if (nrow(single_trait_table) == 0) {
   not looked up. Because the null is the first trait's other loci, a genetic
   correlation or sample overlap that touches every locus alike does not make
   a program stand out; one that is stronger at the program's loci does.
+- **Single-trait matches are leads.** They say two anchors share loci with
+  the same background trait; only `loci agree`, `shared loci` or a lookup tie
+  them to the same variants.
 - **Sample overlap and winner's curse are not corrected.** Same-cohort traits
   bias `rg` away from zero, and shared loci are selected by both traits.
+
+```{r results = "asis"}
+if (isTRUE(params$include_traits)) {
+  cat(
+    "\n\n## Traits\n\n",
+    "Each trait's own decomposition: its fit, the traits removed, its programs and ",
+    "their cards. Click a trait to open it.\n\n", sep = ""
+  )
+  # Plain <h4> headings inside each block (h = "html"): markdown headings
+  # would make pandoc wrap them in section divs that cross the </details>.
+  h <- "html"
+  for (d in x$decompositions) {
+    tiers <- table(factor(as.character(d$programs$confidence_tier), levels = c("high", "medium")))
+    cat(
+      "\n\n<details class=\"trait-section\"><summary><strong>",
+      gpmapr:::.html_escape(d$trait$name), "</strong> (", d$trait$id, "): ",
+      ncol(d$fit$x_matrix), " SNPs, ", tiers[["high"]], " high and ", tiers[["medium"]],
+      " medium programs</summary>\n\n", sep = ""
+    )
+    cat(knitr::knit_child("_decomposition.Rmd", envir = environment(), quiet = TRUE))
+    cat("\n\n</details>\n\n")
+  }
+}
+```
 
 ## Settings
 
@@ -245,13 +352,3 @@ print(knitr::kable(gpmapr:::.report_settings_table(s), format = "html"))
 ```
 
 </details>
-
-```{r results = "asis"}
-if (isTRUE(params$include_traits)) {
-  h <- "###"
-  for (d in x$decompositions) {
-    cat("\n\n## Trait: ", d$trait$name, "\n\n", sep = "")
-    cat(knitr::knit_child("_decomposition.Rmd", envir = environment(), quiet = TRUE))
-  }
-}
-```

@@ -1,6 +1,14 @@
 ```{r include = FALSE}
 # Child section for one decompose_trait() result. Expects `d` (the result) and
-# `h` (the markdown heading prefix, "##" or "###") in the calling environment.
+# `h` (the markdown heading prefix, "##" or "###", or "html" for plain <h4>
+# headings, used inside a collapsed <details> block where pandoc's section
+# divs would break the nesting) in the calling environment.
+hd <- function(text) {
+  if (identical(h, "html")) {
+    return(paste0("<h4>", text, "</h4>"))
+  }
+  return(paste(h, text))
+}
 fit_table <- gpmapr:::.report_fit_table(d)
 excluded_table <- gpmapr:::.report_excluded_table(gpmapr::excluded(d))
 n_background_duplicates <- gpmapr:::.report_background_counts(gpmapr::excluded(d))
@@ -8,9 +16,21 @@ program_table <- gpmapr:::.report_program_table(d)
 single_trait_table <- gpmapr:::.report_single_trait_table(d)
 cards_table <- gpmapr:::.report_cards_table(d)
 distinctness <- if (is.null(d$annotation)) NULL else d$annotation$distinctness$summary
+# Enrichment figures are drawn only when two or more programs have something
+# to show; with one, its card already says it. Tissues also count programs
+# with leading (nominally significant) tissues, which the figure shows hollow.
+n_with_hits <- vapply(c("categories", "tissues", "pathways"), function(type) {
+  return(gpmapr:::.report_n_programs_with_hits(d, type))
+}, integer(1))
+tissue_leads <- gpmapr:::.report_suggestive_hits(d, "tissues")
+n_tissue_programs <- if (is.null(d$annotation)) 0L else {
+  tissue_hits <- gpmapr::annotation(d, "tissues")
+  sig <- if (nrow(tissue_hits) == 0) character(0) else unique(tissue_hits$program[tissue_hits$significant])
+  length(intersect(union(sig, names(tissue_leads)), as.character(gpmapr::programs(d)$program)))
+}
 ```
 
-`r h` The fit
+`r hd("The fit")`
 
 **`r d$trait$name`** (`r d$trait$id`): `r fit_table$n_snps` SNPs (the
 trait's fine-mapped, colocalizing signals) by `r fit_table$n_background_traits`
@@ -22,7 +42,40 @@ print(knitr::kable(fit_table, format = "html", caption = "Matrix, fit and progra
 cat("</div>")
 ```
 
-`r h` Traits removed
+`r hd("How to read the loadings")`
+
+EBMF approximates this matrix as a sum of **programs**: the oriented z-score
+of background trait *t* at SNP *j* is modelled as the sum over programs of
+`L[t, k] x F[j, k]`. Each program *k* is therefore one pair of loading
+vectors, one value per background trait and one per SNP:
+
+| | trait loadings (`L`) | SNP loadings (`F`) |
+|---|---|---|
+| one value per | background trait | SNP (one of the anchor's loci) |
+| says | which traits the program moves, and which way | which SNPs carry the program, and how strongly |
+| used for | `effective_n_traits` (the single_trait tier) and the cross-trait profile match (`phi_traits`) | membership, the similarity tier, enrichment, genes and the cross-trait locus check |
+
+- **A SNP has one loading per program**, not one overall score, which is how
+  it can belong to several programs.
+- **Like PCA, but sparse.** Each program is a rank-one piece of the matrix,
+  as a principal component is, but most loadings are shrunk to zero, the
+  number of programs is learned from the data, programs need not be
+  orthogonal, and every loading has a local false sign rate (lFSR, the
+  chance its sign is wrong).
+- **Members.** A SNP is a member of a program when its lFSR is below
+  `r d$settings$ebmf_lfsr_threshold` and its |F| is above
+  `r d$settings$ebmf_magnitude_threshold`. Smaller loadings still count in the
+  enrichment, each SNP weighted by its squared loading.
+- **Signs and size.** Every SNP is oriented to the anchor's risk allele, and
+  each program's sign is set so its trait loadings agree with the background
+  traits' effects at its SNPs. For a program whose SNP loadings share one
+  sign, a positive trait loading means the program's alleles raise that
+  trait along with the anchor, and a negative one that they lower it. The
+  product `L x F` is on the z-score scale: a member with |F| = 1 in a
+  program whose top trait loads 2 is predicted to have |z| of about 2 for
+  that trait.
+
+`r hd("Traits removed")`
 
 Traits that measure the anchor itself repeat it at every SNP once SNPs are
 oriented to the anchor's risk allele, so they are removed before fitting:
@@ -48,7 +101,7 @@ if (nrow(excluded_table) == 0) {
 }
 ```
 
-`r h` Programs and their confidence
+`r hd("Programs and their confidence")`
 
 Every program with at least `min_module_size` member SNPs, by confidence tier
 (green high, orange medium, grey single trait, red low), each nested program
@@ -103,13 +156,20 @@ if (!is.null(distinctness)) {
 }
 ```
 
-`r h` What the programs are about
+`r hd("What the programs are about")`
 
 One card per high or medium program: the background traits most specific to
 it (most elevated in its SNPs relative to the anchor's other SNPs), its
 loading-based enrichment of trait categories, tissues and pathways (every SNP
 weighted by its squared loading; FDR <= 0.05 and R2 >= 0.05), and the
 colocalizing QTL genes at its SNPs, strongest loading first.
+
+Tissue enrichment rarely passes the FDR: a SNP counts for a tissue when it
+colocalizes with a QTL measured there, and most QTLs are seen in many tissues,
+so the test has little to separate tissues with. A program with no tissue hit
+therefore lists its **leading tissues** instead (positive enrichment, nominal
+p < 0.05, up to three, in grey): leads to read alongside the specific traits
+and genes, since about one tissue in twenty reaches p < 0.05 by chance.
 
 ```{r results = "asis"}
 if (is.null(d$annotation)) {
@@ -127,14 +187,51 @@ if (is.null(d$annotation)) {
 if (nrow(cards_table) > 0) print(gpmapr::plot_similarity_heatmap(d))
 ```
 
-```{r fig.width = 9, fig.height = 6}
-if (!is.null(d$annotation) && nrow(cards_table) > 0) {
-  for (type in c("categories", "tissues", "pathways")) {
-    print(gpmapr::plot_program_enrichment(d, type))
+<p class="note">The similarity heatmap shows the cosine similarity of the SNPs'
+oriented trait profiles, ordered by program: blocks on the diagonal are
+programs whose SNPs share a profile.</p>
+
+```{r results = "asis"}
+if (!is.null(d$annotation) && nrow(cards_table) > 1) {
+  shown <- c(
+    categories = n_with_hits[["categories"]] >= 2,
+    tissues = n_tissue_programs >= 2,
+    pathways = n_with_hits[["pathways"]] >= 2
+  )
+  if (!all(shown)) {
+    cat(
+      "<p class=\"note\">Enrichment figures are drawn only when at least two programs have ",
+      "results; not drawn here: ", paste(names(shown)[!shown], collapse = ", "),
+      " (see the cards above).</p>\n\n", sep = ""
+    )
   }
 }
 ```
 
-<p class="note">The similarity heatmap shows the cosine similarity of the SNPs'
-oriented trait profiles, ordered by program: blocks on the diagonal are
-programs whose SNPs share a profile. Tissues are GTEx-style bulk tissues.</p>
+```{r fig.width = 9, fig.height = 5}
+if (!is.null(d$annotation) && n_with_hits[["categories"]] >= 2) {
+  print(gpmapr::plot_program_enrichment(d, "categories"))
+}
+```
+
+```{r fig.width = 9, fig.height = 6}
+if (!is.null(d$annotation) && n_tissue_programs >= 2) {
+  print(gpmapr::plot_program_enrichment(d, "tissues", p_suggestive = 0.05))
+}
+```
+
+```{r results = "asis"}
+if (!is.null(d$annotation) && n_tissue_programs >= 2) {
+  cat(
+    "<p class=\"note\">Tissues are GTEx-style bulk tissues and other QTL sources. ",
+    "Filled points pass the FDR; hollow points are each program's leading tissues ",
+    "(nominal p < 0.05, not significant).</p>\n\n", sep = ""
+  )
+}
+```
+
+```{r fig.width = 9, fig.height = 6}
+if (!is.null(d$annotation) && n_with_hits[["pathways"]] >= 2) {
+  print(gpmapr::plot_program_enrichment(d, "pathways"))
+}
+```

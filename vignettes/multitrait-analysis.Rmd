@@ -443,11 +443,9 @@ inspecting) or `no call`. `rg` never changes a tier.
 
 For a pair involving the uploaded T2D GWAS, `rg` reads both traits' effects
 from the **upload's own coloc table**, where the partner trait's row in each
-upload coloc group sits at the upload's lead variant and on the same allele;
-GPMap reports an upload's and an existing trait's associations on opposite
-alleles at about half of all variants, so the partner's own table cannot be
-used. `n_allele_mismatch` counts loci dropped because they could not be
-aligned.
+upload coloc group sits at the upload's lead variant, so the two effects are at
+the same variant. `n_allele_mismatch` counts loci dropped because both traits
+had an effect there but not at a common variant.
 
 ```{r step3-tiers, results='asis'}
 print(knitr::kable(

@@ -304,9 +304,9 @@ raise trait A also raise trait B across the module; a direction is called
 `min_loci_rg` (10) usable loci are needed.
 
 Two practical points. For a pair involving an uploaded GWAS, both effects are
-read from the upload's own coloc table, because GPMap reports an upload's and
-an existing trait's associations on opposite alleles at about half of all
-variants (`n_allele_mismatch` counts loci that could not be aligned). And
+read from one upload's coloc table, where the two traits sit in the same coloc
+group and so at the same variant (`n_allele_mismatch` counts loci where they
+were not at a common variant). And
 neither rg nor the locus test corrects for **sample overlap** between the two
 GWAS, which biases rg away from zero for same-cohort traits, or for
 **winner's curse** at loci selected by both traits.
@@ -374,6 +374,31 @@ and disagreed":
 **Links** are high- and medium-tier pairs. There is no one-to-one
 restriction: EBMF can split one module into several programs within a trait,
 so a program may link to several programs of another trait.
+
+**Why the loci matter when φ makes the link.** `too_few_loci` never blocks a
+strong-φ link: the loci abstain, so the pair is medium rather than high, and a
+moderate pair is not rescued. The loci answer a different question. φ says
+two programs look the same through the background traits; it cannot say
+whether the same variants carry them, and two very different situations give
+the same φ:
+
+| | same variants | look-alike |
+|---|---|---|
+| example | both anchors' neuroticism programs load the same loci | one anchor's program loads loci 1-8, the other's loci 20-27 |
+| φ | near 1 | near 1 |
+| what can be claimed | one genetic mechanism shared by the two traits | each trait has a neuroticism-like component, possibly through different genes or pathways the background traits cannot tell apart |
+| tier | high (loci agree) | medium (too few loci) |
+
+The loci also catch profile matches that are not shared biology. In the T2D,
+triglyceride, HDL and HbA1c comparison, ten pairs with φ near 1 were carried
+by one or two near-duplicate traits (WHR and WHR adjusted for BMI, glucose and
+fasting glucose, SHBG and SHBG adjusted for BMI) and failed the locus check,
+which no φ cutoff could have done. The floor of `min_eff_loci` effective loci
+exists because two programs oriented to their anchors' risk alleles agree
+almost automatically on one or two loci: a neuroticism pair of the uploaded
+psychiatric GWAS had `alignment` 0.98 over two shared loci. With uploaded
+GWAS, whose programs have a median of 3-8 member SNPs, pairs rarely share
+three loci, so nearly every link is medium.
 
 **Direction.** A link's direction is the sign of φ (`direction_profile`).
 Where rg calls a direction, `direction_check` compares the two: `agree`,

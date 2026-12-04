@@ -123,7 +123,9 @@ The investigation vignettes take their settings from
 `vignettes/_ebmf_settings.yml`, so the simulation, null-simulation, univariate
 and multi-trait studies cannot drift apart. The values quoted below are the
 ones in that file; a vignette parameter supplied at render time overrides them.
-The package functions have their own, older defaults, which differ in places.
+The defaults of `run_univariate_clustering()` and `summarise_ebmf_programs()`
+match that file (a test checks this), and `gpmap_settings()` reads its
+defaults from those functions.
 
 ### 1. Construct the pleiotropy matrix
 
@@ -344,6 +346,42 @@ questions about different axes of the model:
 program's `effective_n_traits` (Step 4). Neither feeds the SNP-similarity
 matrix `S`, which is built from the oriented SNP profiles themselves.
 
+**Reading the loadings.** Each program is one rank-one piece of the fit: the
+oriented z-score of background trait \(t\) at SNP \(j\) is approximated by
+\(\sum_k L_{tk} F_{jk}\). A program therefore has one loading per background
+trait and one per SNP, and a SNP has one loading per program rather than a
+single score, which is how it can belong to several programs. With two
+programs (illustrative numbers):
+
+```text
+                  L (traits x programs)            F (SNPs x programs)
+                  P1     P2                        P1     P2
+neuroticism       2.0    0                  SNP1   1.5    0
+mood swings       1.5    0                  SNP2   1.2    0
+BMI               0      2.2                SNP3   0      1.8
+body fat %        0      1.9                SNP4   0.8    1.0
+```
+
+P1 is a neuroticism program carried by SNPs 1, 2 and 4, and P2 an adiposity
+program carried by SNPs 3 and 4. The fit predicts an oriented z of
+\(2.0 \times 1.5 = 3.0\) for neuroticism at SNP1, and
+\(1.5 \times 0.8 + 0 \times 1.0 = 1.2\) for mood swings at SNP4, which belongs
+to both programs. This is the same shape of answer as a principal component
+analysis, with differences that suit sparse genetic data:
+
+| | PCA | EBMF here |
+|---|---|---|
+| loadings | dense: every trait and SNP loads a little | sparse: the point-Laplace prior shrinks most loadings to about 0 |
+| number of components | chosen | learned (greedy up to `ebmf_greedy_Kmax`, then backfit) |
+| orthogonal components | yes | no; programs may overlap |
+| uncertainty | none | an lFSR for every loading |
+| missing cells | imputed first | fitted as 0 with standard error `ebmf_missing_se` |
+
+`L` is also what makes programs comparable across traits: every fit's
+background traits come from the same GPMap traits, while each anchor has its
+own loci, so cross-trait comparison rests on `L` first and uses `F` only at
+the loci two traits share (Step 6).
+
 Magnitude and lfsr are not the same axis, even within one matrix: magnitude
 (\(|F_{pm}|\)) is how big the point estimate is; lfsr is how much to trust it
 — specifically, the posterior probability that the true sign is the opposite
@@ -364,7 +402,7 @@ prior on loadings and factors is `ebmf_prior`:
 **Extracting programs.** A SNP belongs to a program when its posterior factor
 loading is both *significant* and *non-negligible*:
 
-- `lfsr` < `ebmf_lfsr_threshold` (canonical 0.05)
+- `lfsr` < `ebmf_lfsr_threshold` (canonical 0.02)
 - `|loading|` > `ebmf_magnitude_threshold` (absolute posterior mean of `F_pm`;
   canonical 0.5)
 

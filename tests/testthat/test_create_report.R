@@ -28,12 +28,21 @@ test_that("create_report renders decomposition and correspondence reports", {
   for (heading in c("How many program pairs link", "Families", "Do families recover the same biology?")) {
     expect_match(html, heading, fixed = TRUE)
   }
-  expect_false(grepl("Trait: Simulated trait 9001", html, fixed = TRUE))
+  expect_match(html, "Links involving single-trait programs", fixed = TRUE)
+  expect_false(grepl("trait-section", html, fixed = TRUE))
 
   f <- create_report(x, output_file = file.path(out_dir, "with-traits.html"), open = FALSE, include_traits = TRUE)
   html <- paste(readLines(f, warn = FALSE), collapse = "\n")
-  expect_match(html, "Trait: Simulated trait 9001", fixed = TRUE)
-  expect_match(html, "Trait: Simulated trait 9002", fixed = TRUE)
+  # One collapsed block per trait, titled by the trait, with plain <h4>
+  # headings inside so pandoc's section divs do not cross the </details>.
+  expect_equal(lengths(regmatches(html, gregexpr("<details class=\"trait-section\">", html, fixed = TRUE))), 2L)
+  expect_match(html, "<strong>Simulated trait 9001</strong>", fixed = TRUE)
+  expect_match(html, "<strong>Simulated trait 9002</strong>", fixed = TRUE)
+  expect_match(html, "<h4>Programs and their confidence</h4>", fixed = TRUE)
+  expect_equal(
+    lengths(regmatches(html, gregexpr("<details", html, fixed = TRUE))),
+    lengths(regmatches(html, gregexpr("</details>", html, fixed = TRUE)))
+  )
 
   expect_identical(getwd(), wd)
   expect_setequal(list.files(wd), before)

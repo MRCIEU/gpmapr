@@ -223,17 +223,27 @@ plot_similarity_heatmap <- function(x, tiers = c("high", "medium")) {
 #' @description The significant loading-based enrichment hits of a
 #' [decompose_trait()] result's programs (see [annotation()]): one point per
 #' program and term, sized by \eqn{R^2} and coloured by \eqn{-\log_{10}} FDR.
+#'
+#' With `p_suggestive`, terms that do not pass the FDR but have a positive
+#' enrichment at nominal p below `p_suggestive` are drawn too (hollow points,
+#' coloured by \eqn{-\log_{10}} p), each program's `top_n_suggestive` leading
+#' terms. This is meant for tissues, which rarely pass the FDR; about 5% of
+#' terms reach p < 0.05 in each program by chance, so read them as leads.
 #' @param x A [decompose_trait()] result.
 #' @param type `"categories"`, `"tissues"` or `"pathways"`.
 #' @param tiers Tiers whose programs are shown.
 #' @param top_n Maximum terms shown (most significant first).
 #' @param fdr,min_r_squared Hit cutoffs.
+#' @param p_suggestive If not `NULL`, also draw terms with nominal p below
+#'   this (and a positive enrichment) that are not hits.
+#' @param top_n_suggestive Leading non-significant terms drawn per program.
 #' @return A ggplot object.
 #' @concept trait decomposition
 #' @export
 plot_program_enrichment <- function(x, type = c("categories", "tissues", "pathways"),
                                     tiers = c("high", "medium"), top_n = 25L,
-                                    fdr = 0.05, min_r_squared = 0.05) {
+                                    fdr = 0.05, min_r_squared = 0.05,
+                                    p_suggestive = NULL, top_n_suggestive = 3L) {
   .assert_class(x, "gpmap_decomposition", "plot_program_enrichment")
   type <- match.arg(type)
   title <- paste0(x$trait$name, ": ", type, " enrichment")
@@ -243,24 +253,47 @@ plot_program_enrichment <- function(x, type = c("categories", "tissues", "pathwa
   hits <- annotation(x, type, fdr = fdr, min_r_squared = min_r_squared)
   keep <- as.character(programs(x, tiers = tiers)$program)
   if (nrow(hits) > 0) {
-    hits <- hits[hits$significant & hits$program %in% keep, , drop = FALSE]
+    hits <- hits[hits$program %in% keep, , drop = FALSE]
+    shown <- hits$significant
+    if (!is.null(p_suggestive)) {
+      lead <- !hits$significant & is.finite(hits$p) & hits$p < p_suggestive & hits$enrichment > 0
+      lead_rank <- stats::ave(ifelse(lead, hits$p, Inf), hits$program, FUN = function(v) rank(v, ties.method = "first"))
+      shown <- shown | (lead & lead_rank <= top_n_suggestive)
+    }
+    hits <- hits[shown, , drop = FALSE]
   }
   if (nrow(hits) == 0) {
-    return(.empty_plot("No significant hits", title))
+    return(.empty_plot(if (is.null(p_suggestive)) "No significant hits" else "No hits or leading terms", title))
   }
   term_col <- switch(type, categories = "trait_category", tissues = "tissue", pathways = "description")
   hits$term <- .truncate(hits[[term_col]], 60)
-  top_terms <- utils::head(unique(hits$term[order(hits$fdr)]), top_n)
+  rank_p <- if (is.null(p_suggestive)) hits$fdr else hits$p
+  top_terms <- utils::head(unique(hits$term[order(!hits$significant, rank_p)]), top_n)
   hits <- hits[hits$term %in% top_terms, , drop = FALSE]
   hits$term <- factor(hits$term, levels = rev(top_terms))
   hits$program_label <- factor(paste0("P", hits$program), levels = paste0("P", keep))
-  hits$neg_log10_fdr <- -log10(pmax(hits$fdr, 1e-300))
+  if (is.null(p_suggestive)) {
+    hits$strength <- -log10(pmax(hits$fdr, 1e-300))
+    colour_name <- "-log10 FDR"
+  } else {
+    hits$strength <- -log10(pmax(hits$p, 1e-300))
+    hits$status <- factor(ifelse(hits$significant, "passes FDR", "leading, n.s."),
+                          levels = c("passes FDR", "leading, n.s."))
+    colour_name <- "-log10 p"
+  }
+  plot <- ggplot2::ggplot(hits, ggplot2::aes(
+    x = .data$program_label, y = .data$term, size = .data$r_squared, colour = .data$strength
+  ))
+  if (is.null(p_suggestive)) {
+    plot <- plot + ggplot2::geom_point()
+  } else {
+    plot <- plot +
+      ggplot2::geom_point(ggplot2::aes(shape = .data$status), stroke = 1.1) +
+      ggplot2::scale_shape_manual(values = c("passes FDR" = 16, "leading, n.s." = 1), name = NULL, drop = FALSE)
+  }
   return(
-    ggplot2::ggplot(hits, ggplot2::aes(
-      x = .data$program_label, y = .data$term, size = .data$r_squared, colour = .data$neg_log10_fdr
-    )) +
-      ggplot2::geom_point() +
-      ggplot2::scale_colour_gradient(low = "#9ecae1", high = "#08306b", name = "-log10 FDR") +
+    plot +
+      ggplot2::scale_colour_gradient(low = "#9ecae1", high = "#08306b", name = colour_name) +
       ggplot2::scale_size_continuous(range = c(1.5, 6), name = "R2") +
       ggplot2::scale_x_discrete(drop = TRUE) +
       ggplot2::labs(title = title, x = NULL, y = NULL) +

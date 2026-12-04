@@ -136,6 +136,14 @@
 #'   `ld_proxies()` LD looked up from both traits' leads.
 #' @param ld_proxies_fn Function used to look up LD proxies for the locus
 #'   bridge. Defaults to [ld_proxies()]; tests substitute a stub.
+#' @param bridges Optional locus bridges from an earlier call on the same
+#'   traits (its `bridges`), reused instead of rebuilt; a trait pair missing
+#'   from them is built as usual.
+#' @param focus_programs Optional program ids: only cross-trait pairs with at
+#'   least one of these programs are scored, so the Benjamini-Hochberg
+#'   adjustments (`q_concordance`, `q_phi`) run over those pairs alone.
+#'   [trait_correspondence()] uses it to score the single_trait programs
+#'   without touching the other pairs.
 #' @return A list with:
 #'   \itemize{
 #'     \item pairs: one row per cross-trait program pair with `program_id_a`,
@@ -167,10 +175,19 @@ compare_program_pairs_loadings <- function(program_data,
                                            min_alignment = 0.5,
                                            min_eff_loci = 5,
                                            coloc_groups = NULL,
-                                           ld_proxies_fn = ld_proxies) {
+                                           ld_proxies_fn = ld_proxies,
+                                           bridges = NULL,
+                                           focus_programs = NULL) {
   pd <- .normalise_program_data(program_data)
   loadings <- pd$loadings
   keys <- .program_pair_keys(loadings)
+  if (!is.null(focus_programs)) {
+    focus_programs <- as.character(focus_programs)
+    keys <- keys[keys$program_id_a %in% focus_programs | keys$program_id_b %in% focus_programs, , drop = FALSE]
+  }
+  if (is.null(bridges)) {
+    bridges <- list()
+  }
 
   settings <- list(exclude_features = exclude_features)
 
@@ -185,7 +202,7 @@ compare_program_pairs_loadings <- function(program_data,
       pairs = .empty_concordance_pairs(),
       programs = progs,
       module_rg = .empty_module_rg(),
-      bridges = list(),
+      bridges = bridges,
       settings = settings
     ))
   }
@@ -200,13 +217,13 @@ compare_program_pairs_loadings <- function(program_data,
   # below so every raw coloc_group_id comparison for that pair -- eligibility
   # (.locus_pair_stats()), the locus scores (.concordance_trait_pair()) and
   # module_rg() -- agrees. Pairs that don't need it are absent from
-  # `bridges`, which is a no-op everywhere it's read.
-  bridges <- list()
+  # `bridges`, which is a no-op everywhere it's read. Bridges passed in are
+  # kept as they are.
   if (!is.null(coloc_groups) && length(trait_ids) >= 2) {
     for (tp in utils::combn(trait_ids, 2, simplify = FALSE)) {
       ta <- tp[[1]]
       tb <- tp[[2]]
-      if (!.needs_locus_bridge(ta, tb)) {
+      if (!.needs_locus_bridge(ta, tb) || !is.null(bridges[[.locus_bridge_key(ta, tb)]])) {
         next
       }
       bridges[[.locus_bridge_key(ta, tb)]] <- .build_locus_bridge(
@@ -588,18 +605,18 @@ profile_contributions <- function(result, program_data, pairs = NULL, top_n = 5L
 #' `"antagonistic"` only when that interval excludes zero (`"undetermined"`
 #' otherwise).
 #'
-#' Effect alleles must be the same in both traits for the product to mean
-#' anything. Between two existing GPMap traits this is checked by requiring the
-#' two traits' `variant_id` to match at a locus; mismatches are dropped and
-#' counted in `n_allele_mismatch`. For a pair involving an uploaded GWAS, both
-#' effects are read from the **upload's own coloc table** -- the upload's row
-#' and the partner trait's row in the same upload coloc group, which sit at the
-#' same variant and on the same allele. The partner trait's own table cannot be
-#' used for this: GPMap reports an upload's associations and an existing
-#' trait's associations on opposite alleles at about half of all variants (on
-#' a T2D upload against GPMap's own T2D trait, every disagreement in sign was
-#' matched by an effect-allele frequency of `1 - eaf`). Loci with no partner
-#' row in the upload's table are dropped and counted in `n_allele_mismatch`.
+#' The two effects must be at the same variant for the product to mean
+#' anything; GPMap reports every association, uploads included, on the same
+#' allele of a variant. Between two existing GPMap traits this is checked by
+#' requiring the two traits' `variant_id` to match at a locus. For a pair
+#' involving an uploaded GWAS, both effects are read from **one upload's coloc
+#' table**: the upload's row and the partner trait's row in the same upload
+#' coloc group, which sit at the same variant. (An upload numbers its coloc
+#' groups privately, and the partner's own lead at a bridged locus is often a
+#' different variant.) Between two uploads either upload's table holds both,
+#' as GPMap compares uploads in both directions; trait A's table is used unless
+#' it has no rows for trait B. Loci where both traits have an effect but not at
+#' a common variant are dropped and counted in `n_allele_mismatch`.
 #'
 #' IMPORTANT: shared loci entered each trait's universe by clearing that trait's
 #' own significance and fine-mapping bar, so the estimate is conditional on that
@@ -770,10 +787,10 @@ module_rg <- function(result,
 }
 
 
-# Allele-aligned effects of both traits at each locus, positionally:
+# Effects of both traits at each locus, at a common variant, positionally:
 # loci_a[i] (trait_a's own id) and loci_b[i] (trait_b's own id) are one locus.
 # Returns beta/se for each side and `mismatch`, the loci with an effect in both
-# traits that could not be put on a common allele.
+# traits that are not at a common variant (and so are left out).
 .pair_locus_effects <- function(loci_a, loci_b, ta, tb, effects) {
   n <- length(loci_b)
   empty <- list(
@@ -784,38 +801,53 @@ module_rg <- function(result,
   pick <- function(eff, ids) {
     return(eff[match(as.character(ids), eff$coloc_group_id), , drop = FALSE])
   }
-  upload_a <- is_guid(ta) && !is_guid(tb)
-  upload_b <- is_guid(tb) && !is_guid(ta)
-  if (upload_a || upload_b) {
-    # Both effects from the upload's own table, at the upload's coloc group:
-    # the upload's row and the partner's row there share a variant and allele.
-    upload <- if (upload_a) ta else tb
-    partner <- if (upload_a) tb else ta
-    upload_ids <- if (upload_a) loci_a else loci_b
-    partner_ids <- if (upload_a) loci_b else loci_a
-    own <- effects(upload, upload)
-    in_upload <- effects(upload, partner)
-    native <- effects(partner, partner)
-    if (is.null(own)) {
+  if (is_guid(ta) || is_guid(tb)) {
+    # An upload numbers its coloc groups privately, and the partner's own lead
+    # at a bridged locus is often a different variant, so both effects come
+    # from one upload's table: the upload's row and the partner's row in the
+    # same upload coloc group, at the same variant. Between two uploads either
+    # table holds both (GPMap compares uploads in both directions); trait_a's
+    # is used unless it has no rows for trait_b.
+    from_table <- function(upload, partner, upload_ids, partner_ids) {
+      own <- effects(upload, upload)
+      if (is.null(own)) {
+        return(NULL)
+      }
+      in_upload <- effects(upload, partner)
+      native <- effects(partner, partner)
+      e_up <- pick(own, upload_ids)
+      e_partner <- if (is.null(in_upload)) {
+        e_up[0, ][rep(NA_integer_, n), , drop = FALSE]
+      } else {
+        pick(in_upload, upload_ids)
+      }
+      has_native <- if (is.null(native)) {
+        rep(FALSE, n)
+      } else {
+        is.finite(pick(native, partner_ids)$beta)
+      }
+      return(list(
+        upload = e_up, partner = e_partner,
+        mismatch = is.finite(e_up$beta) & !is.finite(e_partner$beta) & has_native
+      ))
+    }
+    a_table <- is_guid(ta)
+    res <- if (a_table) from_table(ta, tb, loci_a, loci_b) else NULL
+    if (is_guid(tb) && (is.null(res) || !any(is.finite(res$partner$beta)))) {
+      alt <- from_table(tb, ta, loci_b, loci_a)
+      if (!is.null(alt)) {
+        res <- alt
+        a_table <- FALSE
+      }
+    }
+    if (is.null(res)) {
       return(empty)
     }
-    e_up <- pick(own, upload_ids)
-    e_partner <- if (is.null(in_upload)) {
-      e_up[0, ][rep(NA_integer_, n), , drop = FALSE]
-    } else {
-      pick(in_upload, upload_ids)
-    }
-    has_native <- if (is.null(native)) {
-      rep(FALSE, n)
-    } else {
-      is.finite(pick(native, partner_ids)$beta)
-    }
-    mismatch <- is.finite(e_up$beta) & !is.finite(e_partner$beta) & has_native
-    e_a <- if (upload_a) e_up else e_partner
-    e_b <- if (upload_a) e_partner else e_up
+    e_a <- if (a_table) res$upload else res$partner
+    e_b <- if (a_table) res$partner else res$upload
     return(list(
       beta_a = e_a$beta, se_a = e_a$se, beta_b = e_b$beta, se_b = e_b$se,
-      mismatch = mismatch
+      mismatch = res$mismatch
     ))
   }
   eff_a <- effects(ta, ta)
@@ -1079,7 +1111,15 @@ module_rg <- function(result,
 # triglycerides, against 34/38 by variant/LD matching alone). Returns
 # upload_cg, existing_cg and each side's own lead variant_id; empty when either
 # table lacks the columns.
-.study_extraction_matches <- function(cg_upload, cg_existing, upload_trait, existing_trait) {
+#
+# With partner_source = "upload" the same match links two uploads: an upload
+# compared with another (compare_with_upload_guids) has rows for it with
+# source "upload", trait_id the other upload's GUID (.stamp_gwas_upload_trait_id())
+# and that upload's own study_extraction_id. `cg_existing` / `existing_trait`
+# are then the other upload. Upload study extraction ids are one id space (the
+# upload database), so matching on the id alone is safe within one source.
+.study_extraction_matches <- function(cg_upload, cg_existing, upload_trait, existing_trait,
+                                      partner_source = "existing") {
   empty <- data.frame(
     upload_cg = character(0), existing_cg = character(0),
     upload_variant = character(0), existing_variant = character(0),
@@ -1092,7 +1132,7 @@ module_rg <- function(result,
   partner <- cg_upload[
     !is.na(cg_upload$trait_id) &
       as.character(cg_upload$trait_id) == as.character(existing_trait) &
-      cg_upload$source %in% "existing" &
+      cg_upload$source %in% partner_source &
       !is.na(cg_upload$study_extraction_id) &
       !is.na(cg_upload$coloc_group_id),
     ,
@@ -1124,16 +1164,41 @@ module_rg <- function(result,
 }
 
 
+# Upload <-> upload locus matches from both uploads' coloc records of each
+# other (.study_extraction_matches() with partner_source "upload"): A's record
+# of B first, then B's record of A for the loci of either upload not yet
+# matched, so each locus is matched at most once. Returns cg_a, cg_b, v_a, v_b.
+.upload_pair_matches <- function(coloc_groups_a, coloc_groups_b, trait_a, trait_b) {
+  ab <- .study_extraction_matches(coloc_groups_a, coloc_groups_b, trait_a, trait_b,
+                                  partner_source = "upload")
+  ba <- .study_extraction_matches(coloc_groups_b, coloc_groups_a, trait_b, trait_a,
+                                  partner_source = "upload")
+  out <- rbind(
+    data.frame(cg_a = ab$upload_cg, cg_b = ab$existing_cg,
+               v_a = ab$upload_variant, v_b = ab$existing_variant, stringsAsFactors = FALSE),
+    data.frame(cg_a = ba$existing_cg, cg_b = ba$upload_cg,
+               v_a = ba$existing_variant, v_b = ba$upload_variant, stringsAsFactors = FALSE)
+  )
+  out <- out[!duplicated(out$cg_a) & !duplicated(out$cg_b), , drop = FALSE]
+  rownames(out) <- NULL
+  return(out)
+}
+
+
 # Per-trait-pair locus bridge: translates one trait's own coloc_group_id
 # values into whatever the same (or LD-linked) locus is called in the other
 # trait's own coloc_group_id space. Only meaningful when .needs_locus_bridge()
 # is TRUE for the pair -- see its docs for why. Matches, in order:
-#   1. upload <-> existing trait: the upload's own coloc record of that trait
-#      (.study_extraction_matches());
+#   1. the coloc record: upload <-> existing trait, the upload's own coloc
+#      record of that trait; upload <-> upload, each upload's record of the
+#      other (A's table first, then B's for loci A's does not cover), which
+#      GPMap keeps in both directions since genotype-phenotype-api #115
+#      (.study_extraction_matches(), .upload_pair_matches());
 #   2. the remaining loci by exact variant_id, then by LD (.ld_best_match()).
 # `r` is the signed LD between the two traits' own lead variants (1 when they
 # are the same variant; NA for a tier-1 match whose leads differ and have no
-# proxy row) -- module_rg() uses it to align effect alleles.
+# proxy row). It is recorded for reference: module_rg() compares effects only
+# at a common variant (.pair_locus_effects()), so it never needs it.
 .build_locus_bridge <- function(coloc_groups_a, coloc_groups_b,
                                 trait_a, trait_b, min_r = 0.5,
                                 ld_proxies_fn = ld_proxies) {
@@ -1167,6 +1232,8 @@ module_rg <- function(result,
       cg_a = m$existing_cg, cg_b = m$upload_cg,
       v_a = m$existing_variant, v_b = m$upload_variant, stringsAsFactors = FALSE
     )
+  } else if (is_guid(trait_a) && is_guid(trait_b)) {
+    study <- .upload_pair_matches(coloc_groups_a, coloc_groups_b, trait_a, trait_b)
   }
 
   rest_a <- own_a[!as.character(own_a$coloc_group_id) %in% study$cg_a, , drop = FALSE]
