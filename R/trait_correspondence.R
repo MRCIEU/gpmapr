@@ -91,6 +91,13 @@
 #' of pairs at that floor is returned as `q_floor`. When it is above half of
 #' `fdr_threshold`, more replicates (`n_perm`) are needed for loci to `agree`,
 #' and a warning says so.
+#'
+#' **Low overlap.** Two traits can only be matched at loci both were
+#' fine-mapped to. A trait pair with fewer than `min_shared_loci` shared
+#' high-confidence loci is flagged (`low_overlap` in `trait_pairs`) and a
+#' warning names it: its program pairs cannot be checked at shared SNPs
+#' (`too_few_loci`), so none can be high tier, and few or no links say the
+#' analysis has little to compare the traits on, not that they are unrelated. `print()` and [create_report()] show the flag.
 #' @param traits A character vector of trait ids (GPMap ids or uploaded GWAS
 #'   GUIDs), or a list whose elements are trait ids or [decompose_trait()]
 #'   results.
@@ -114,7 +121,10 @@
 #'     \item traits: one row per trait (`trait_id`, `trait_name`,
 #'       `n_programs`, `n_loci`, `n_high_conf_loci`)
 #'     \item trait_pairs: one row per trait pair with the loci the two traits
-#'       share, program pairs by tier and links by direction
+#'       share (`n_loci_shared`, `n_hc_loci_shared` for high-confidence loci,
+#'       `frac_loci_shared` of the smaller trait's loci), `low_overlap` (fewer
+#'       than `min_shared_loci` shared high-confidence loci), program pairs by
+#'       tier and links by direction
 #'     \item pairs: every scored program pair, with its [module_rg()]
 #'       estimate, the background traits carrying its profile match
 #'       (`top_traits`, [profile_contributions()]), `p_phi` and `q_phi`, and
@@ -756,11 +766,18 @@ print.gpmap_correspondence <- function(x, ...) {
   tp <- x$trait_pairs
   for (i in seq_len(nrow(tp))) {
     cat(sprintf(
-      "    %-50s %2d high, %2d medium (%d concordant, %d antagonistic); %d shared loci\n",
+      "    %-50s %2d high, %2d medium (%d concordant, %d antagonistic); %d shared loci%s\n",
       .truncate(paste(tp$trait_name_a[i], "~", tp$trait_name_b[i]), 50),
       as.integer(tp$n_high[i]), as.integer(tp$n_medium[i]),
       as.integer(tp$n_concordant[i]), as.integer(tp$n_antagonistic[i]),
-      as.integer(tp$n_loci_shared[i])
+      as.integer(tp$n_loci_shared[i]),
+      if (isTRUE(tp$low_overlap[i])) "  [LOW OVERLAP]" else ""
+    ))
+  }
+  if (any(tp$low_overlap, na.rm = TRUE)) {
+    cat(sprintf(
+      "  [LOW OVERLAP] %d trait pair(s) share fewer than %d high-confidence loci: their links cannot be high tier\n",
+      sum(tp$low_overlap, na.rm = TRUE), as.integer(x$settings$min_shared_loci)
     ))
   }
   if (nrow(x$families) > 0) {
@@ -909,7 +926,8 @@ summary.gpmap_correspondence <- function(object, ...) {
 
   loci <- .canonical_program_loci(decomps, scored$bridges)
   traits <- .correspondence_traits(decomps, loci)
-  trait_pairs <- .correspondence_trait_pairs(decomps, loci, pairs)
+  trait_pairs <- .correspondence_trait_pairs(decomps, loci, pairs, settings$min_shared_loci)
+  .warn_low_overlap(trait_pairs, settings$min_shared_loci)
   q_floor <- .permutation_q_floor(pairs, settings$n_perm)
   if (is.finite(q_floor) && q_floor > settings$fdr_threshold / 2) {
     warning(
@@ -1065,9 +1083,15 @@ summary.gpmap_correspondence <- function(object, ...) {
 }
 
 
-.correspondence_trait_pairs <- function(decomps, loci, pairs) {
+# One row per trait pair. n_hc_loci_shared counts the high-confidence loci both
+# traits carry, the count min_shared_loci is applied to when program pairs are
+# tiered; low_overlap flags a pair whose count is below it, so few that its
+# links cannot be high tier. frac_loci_shared is n_loci_shared over the
+# smaller trait's loci, for display only.
+.correspondence_trait_pairs <- function(decomps, loci, pairs, min_shared_loci = 3L) {
   ids <- names(decomps)
   loci_by_trait <- split(loci$locus, loci$trait_id)
+  hc_loci_by_trait <- split(loci$locus[loci$high_confidence %in% TRUE], loci$trait_id[loci$high_confidence %in% TRUE])
   tier_levels <- c("high", "medium", "low", "none")
   return(dplyr::bind_rows(lapply(utils::combn(ids, 2, simplify = FALSE), function(tp) {
     in_pair <- (as.character(pairs$trait_id_a) == tp[1] & as.character(pairs$trait_id_b) == tp[2]) |
@@ -1076,12 +1100,18 @@ summary.gpmap_correspondence <- function(object, ...) {
     tiers <- table(factor(p$tier, levels = tier_levels))
     linked <- p[p$linked, , drop = FALSE]
     check <- if ("direction_check" %in% names(linked)) linked$direction_check else character(0)
+    n_shared <- length(intersect(loci_by_trait[[tp[1]]], loci_by_trait[[tp[2]]]))
+    n_hc_shared <- length(intersect(hc_loci_by_trait[[tp[1]]], hc_loci_by_trait[[tp[2]]]))
+    n_smaller <- min(length(unique(loci_by_trait[[tp[1]]])), length(unique(loci_by_trait[[tp[2]]])))
     return(data.frame(
       trait_id_a = tp[1],
       trait_id_b = tp[2],
       trait_name_a = decomps[[tp[1]]]$trait$name,
       trait_name_b = decomps[[tp[2]]]$trait$name,
-      n_loci_shared = length(intersect(loci_by_trait[[tp[1]]], loci_by_trait[[tp[2]]])),
+      n_loci_shared = n_shared,
+      n_hc_loci_shared = n_hc_shared,
+      frac_loci_shared = if (n_smaller > 0) n_shared / n_smaller else NA_real_,
+      low_overlap = n_hc_shared < min_shared_loci,
       n_pairs = nrow(p),
       n_high = as.integer(tiers[["high"]]),
       n_medium = as.integer(tiers[["medium"]]),
@@ -1094,6 +1124,29 @@ summary.gpmap_correspondence <- function(object, ...) {
       stringsAsFactors = FALSE
     ))
   })))
+}
+
+
+# Warn once for every trait pair with fewer than min_shared_loci shared
+# high-confidence loci.
+.warn_low_overlap <- function(trait_pairs, min_shared_loci) {
+  low <- trait_pairs[trait_pairs$low_overlap, , drop = FALSE]
+  if (nrow(low) == 0) {
+    return(invisible(NULL))
+  }
+  what <- sprintf(
+    "%s ~ %s (%d)", low$trait_name_a, low$trait_name_b, as.integer(low$n_hc_loci_shared)
+  )
+  warning(
+    "Trait pairs that share few colocalising loci: ", paste(what, collapse = "; "),
+    ", fewer than min_shared_loci = ", min_shared_loci, " high-confidence loci in common. ",
+    "Their program pairs cannot be checked at shared SNPs (locus_status too_few_loci), so ",
+    "none can reach the high tier and a link rests on the trait profile alone; no links ",
+    "does not mean the traits are unrelated, only that this analysis has little to compare ",
+    "them on.",
+    call. = FALSE
+  )
+  return(invisible(NULL))
 }
 
 

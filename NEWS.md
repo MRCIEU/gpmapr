@@ -1,5 +1,13 @@
 # gpmapr (development version)
 
+* `trait_correspondence()` and `relink()` warn when two traits share fewer
+  than `min_shared_loci` high-confidence loci: their program pairs cannot be
+  checked at shared SNPs, so none can be high tier, and few or no links say
+  there is little to compare them on, not that they are unrelated.
+  `trait_pairs` gains `n_hc_loci_shared`, `frac_loci_shared` and
+  `low_overlap`; `print()` marks the pair `[LOW OVERLAP]`, and the
+  correspondence report adds a caveat under "Traits compared" and a
+  `low_overlap` column in the tier table.
 * Two uploaded GWASes compared with each other now have their shared loci
   matched from GPMap's own coloc records first (each upload's rows for the
   other, by study extraction), as an upload and an existing trait already

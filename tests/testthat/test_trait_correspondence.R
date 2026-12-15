@@ -102,6 +102,28 @@ test_that("a permutation floor close to the FDR threshold warns", {
   expect_output(print(x), "permutation floor")
 })
 
+test_that("a trait pair with few shared high-confidence loci is flagged and warned about", {
+  x <- simulated_correspondence()
+  expect_true(all(c("n_hc_loci_shared", "frac_loci_shared", "low_overlap") %in% names(x$trait_pairs)))
+  expect_true(x$trait_pairs$n_hc_loci_shared <= x$trait_pairs$n_loci_shared)
+  expect_equal(x$trait_pairs$frac_loci_shared, x$trait_pairs$n_loci_shared / 200)
+  expect_false(any(x$trait_pairs$low_overlap))
+  expect_no_warning(print(x))
+  expect_false(any(grepl("LOW OVERLAP", capture.output(print(x)))))
+
+  n_hc <- x$trait_pairs$n_hc_loci_shared
+  expect_warning(
+    y <- relink(x, list(min_shared_loci = n_hc + 1L)),
+    "share few colocalising loci"
+  )
+  expect_true(y$trait_pairs$low_overlap)
+  expect_output(print(y), "LOW OVERLAP")
+
+  # Exactly min_shared_loci shared loci is enough
+  z <- relink(x, list(min_shared_loci = n_hc))
+  expect_false(z$trait_pairs$low_overlap)
+})
+
 test_that("print and plots of a correspondence", {
   x <- simulated_correspondence()
   expect_snapshot(print(x))

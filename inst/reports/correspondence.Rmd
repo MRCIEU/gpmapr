@@ -47,6 +47,25 @@ print(knitr::kable(x$traits, format = "html", caption = "Traits and their progra
 ```
 
 ```{r results = "asis"}
+low <- x$trait_pairs[x$trait_pairs$low_overlap, , drop = FALSE]
+if (nrow(low) > 0) {
+  items <- sprintf(
+    "<li>%s ~ %s: %d shared high-confidence loci (%d shared loci in all)</li>",
+    low$trait_name_a, low$trait_name_b, as.integer(low$n_hc_loci_shared),
+    as.integer(low$n_loci_shared)
+  )
+  cat(sprintf(paste0(
+    "<div class=\"caveat\"><strong>Little shared genetic overlap.</strong> These trait pairs ",
+    "share fewer than %d high-confidence colocalising loci:<ul>%s</ul>",
+    "Program pairs can only be checked at loci both traits carry, so these are ",
+    "<code>too_few_loci</code>: none can be high tier and a link rests on the trait profile ",
+    "alone. Few or no links here mean the analysis has little to compare these traits on, ",
+    "not that they are unrelated.</div>\n\n"
+  ), as.integer(s$min_shared_loci), paste(items, collapse = "")))
+}
+```
+
+```{r results = "asis"}
 if (nrow(excluded_table) > 0) {
   cat(
     "\n\nProxy traits of each anchor, removed from its fit and left out of every ",
@@ -278,7 +297,9 @@ if (nrow(single_trait_table) == 0) {
   pair has one. `alignment` compares their SNP loadings (`F`), which is only
   possible at loci the two traits share, often a handful. Two traits that
   share few fine-mapped loci can still share programs; their links are
-  usually `too_few_loci`.
+  usually `too_few_loci`. A trait pair with fewer than `r s$min_shared_loci`
+  shared high-confidence loci is flagged **little shared genetic overlap**
+  under "Traits compared": read its links, or their absence, with that in mind.
 - **`too_few_loci` means the loci abstain.** A strong profile match with too
   few shared loci is still a link (medium); it cannot be high, and a moderate
   match cannot be rescued. The check needs about `r s$min_eff_loci` loci that

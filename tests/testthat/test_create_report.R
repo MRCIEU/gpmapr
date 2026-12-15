@@ -29,6 +29,13 @@ test_that("create_report renders decomposition and correspondence reports", {
     expect_match(html, heading, fixed = TRUE)
   }
   expect_match(html, "Links involving single-trait programs", fixed = TRUE)
+  expect_false(grepl("Little shared genetic overlap", html, fixed = TRUE))
+
+  thin <- suppressWarnings(relink(x, list(min_shared_loci = x$trait_pairs$n_hc_loci_shared + 1L)))
+  f <- create_report(thin, output_file = file.path(out_dir, "low-overlap.html"), open = FALSE)
+  html_thin <- paste(readLines(f, warn = FALSE), collapse = "\n")
+  expect_match(html_thin, "Little shared genetic overlap", fixed = TRUE)
+  expect_match(html_thin, "<div class=\"caveat\"><strong>Little shared", fixed = TRUE)
   expect_false(grepl("trait-section", html, fixed = TRUE))
 
   f <- create_report(x, output_file = file.path(out_dir, "with-traits.html"), open = FALSE, include_traits = TRUE)

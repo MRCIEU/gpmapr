@@ -11,6 +11,7 @@ trait_correspondence(
   proxy_trait_ids = NULL,
   exclude_trait_ids = NULL,
   lookup = TRUE,
+  single_trait = TRUE,
   remove_duplicates = TRUE,
   duplicates = NULL,
   annotate = TRUE,
@@ -39,6 +40,10 @@ decomposition, they are only left out of its profile comparisons.}
 \item{lookup}{If \code{TRUE} (default), run the summary-statistic lookup between
 the uploaded GWASes, which downloads each upload's summary statistics
 from the GPMap.}
+
+\item{single_trait}{If \code{TRUE} (default), also score the single_trait
+programs against the other traits' programs (see Description), reported
+apart in \code{single_trait_pairs}.}
 }
 \value{
 An object of class \code{gpmap_correspondence}, a list with:
@@ -46,7 +51,10 @@ An object of class \code{gpmap_correspondence}, a list with:
 \item traits: one row per trait (\code{trait_id}, \code{trait_name},
 \code{n_programs}, \code{n_loci}, \code{n_high_conf_loci})
 \item trait_pairs: one row per trait pair with the loci the two traits
-share, program pairs by tier and links by direction
+share (\code{n_loci_shared}, \code{n_hc_loci_shared} for high-confidence loci,
+\code{frac_loci_shared} of the smaller trait's loci), \code{low_overlap} (fewer
+than \code{min_shared_loci} shared high-confidence loci), program pairs by
+tier and links by direction
 \item pairs: every scored program pair, with its \code{\link[=module_rg]{module_rg()}}
 estimate, the background traits carrying its profile match
 (\code{top_traits}, \code{\link[=profile_contributions]{profile_contributions()}}), \code{p_phi} and \code{q_phi}, and
@@ -61,6 +69,24 @@ the \code{reason} a test was not run)
 \code{\link[=build_program_families]{build_program_families()}}
 \item loci: every program locus on GPMap's shared locus numbering
 \item family_enrichment: per family and trait, or \code{NULL}
+\item single_trait_pairs: every scored pair with a single_trait program
+(columns as \code{pairs}, plus \code{single_trait_a}, \code{single_trait_b},
+\code{support_a}, \code{support_b} (each single_trait program's
+\code{\link[=single_trait_support]{single_trait_support()}} label), \code{partner_family} (the family of the
+other program, if it is in one), the claimed-locus overlap
+(\code{n_loci_universe}, \code{n_claimed_a}, \code{n_claimed_b}, \code{overlap_k},
+\code{overlap_p}, \code{overlap_q}), \code{evidence}, \code{match_basis} and
+\code{caution_link}); \code{links(x, single_trait = TRUE)} lists the caution
+links
+\item single_trait_coanchor: one row per program carried by another
+anchor (\code{anchor_id}, \code{anchor_name}, \code{anchor_share}, \code{main_link}
+(already in a link of \code{pairs}), \code{support}, the
+lookup in that anchor, the anchor's \code{partner_program_id} with the
+claimed-locus overlap, \code{evidence} and \code{caution_link})
+\item single_trait_lookup: the lookup of the single_trait programs'
+SNPs in every other trait (as \code{lookup})
+\item scored_single_trait: the scoring behind \code{single_trait_pairs},
+reused by \code{\link[=relink]{relink()}}
 \item q_floor: q of pairs at the permutation floor (\code{NA} when none)
 \item scored, bridges: the scoring result reused by \code{\link[=relink]{relink()}}
 \item decompositions: the per-trait \code{\link[=decompose_trait]{decompose_trait()}} results
@@ -106,6 +132,40 @@ anchor's loci in the same blocks; palindromic SNPs are left out, and a test
 needs at least 3 SNPs. GPMap traits that are not uploads have no summary
 statistics, so their lookups are \code{NA} (\code{x$lookup} says why).
 
+\strong{Single-trait programs, a check to use with caution} (\code{single_trait = TRUE}). Programs tiered single_trait (their trait loadings rest on one
+background trait) are left out of the links above: a one-trait profile gives
+a \eqn{\phi} near 1 or 0 whatever the biology, and single_trait programs
+also arise by chance. They are scored here in a separate pass, against the
+high-, medium-confidence and single_trait programs of the other traits, with
+the same measures and tier rule and the lookup of their SNPs in the other
+uploads, with two differences. The loci are compared on unsigned SNP
+loadings: a single_trait program's loadings follow its one trait's direction
+relative to the anchor at each locus, so the signed loadings of two programs
+on the same loci can cancel; unsigned, the locus check asks only whether
+they load the same loci, and direction comes from \eqn{\phi} and the lookup.
+And \code{q_concordance} is adjusted over the pairs with \eqn{|\phi| \ge}
+\code{phi_low} alone, the only ones the loci can make a link (\code{q_phi} over every
+pair of this pass). Every pair also gets an exact test of the loci both
+programs claim among the loci both traits carry (\code{overlap_k} of
+\code{n_loci_universe}, hypergeometric \code{overlap_p}, BH \code{overlap_q}). The result,
+\code{single_trait_pairs}, never changes a tier, a link or a family. A
+\code{caution_link} is a pair the tier rule would link (\code{match_basis = "profile"}), or one whose programs share at least \code{min_shared_loci} claimed
+loci at \code{overlap_q <= fdr_threshold} whatever its profile (\code{"loci"}: a
+one-trait profile misses a partner that spreads the same biology over
+related traits). \code{evidence} says what beyond the profile supports it:
+\code{"loci agree"}, \code{"shared loci"}, \code{"lookup"} (a lookup in either direction
+at \code{q <= fdr_threshold}, in the direction of \eqn{\phi}), \code{"loci disagree"} or \code{"profile only"}.
+
+Programs carried by another anchor of the comparison (at least half of their
+trait loading on it, of any tier but low) cannot be matched on their
+profile, since \eqn{\phi} leaves the anchors out. They describe direct
+sharing between the two anchors, and are listed in \code{single_trait_coanchor}
+with the evidence for it: their single-trait support label (\code{"enriched"}),
+the lookup of their SNPs in that anchor, in the direction of their loading on
+it, and the anchor's program claiming most of the same loci (\code{overlap_q}).
+\code{\link[=add_single_trait_pairs]{add_single_trait_pairs()}} adds all of this to a saved result without
+rescoring anything else.
+
 The result can be printed, plotted (\code{\link[=plot_families]{plot_families()}} and friends),
 queried (\code{\link[=links]{links()}}, \code{\link[=families]{families()}}, \code{\link[=family_loci]{family_loci()}}, \code{\link[=programs]{programs()}},
 \code{\link[=annotation]{annotation()}}, \code{\link[=excluded]{excluded()}}), re-tiered at other cutoffs without
@@ -123,6 +183,13 @@ matrices, so they cannot be compared and are an error.
 of pairs at that floor is returned as \code{q_floor}. When it is above half of
 \code{fdr_threshold}, more replicates (\code{n_perm}) are needed for loci to \code{agree},
 and a warning says so.
+
+\strong{Low overlap.} Two traits can only be matched at loci both were
+fine-mapped to. A trait pair with fewer than \code{min_shared_loci} shared
+high-confidence loci is flagged (\code{low_overlap} in \code{trait_pairs}) and a
+warning names it: its program pairs cannot be checked at shared SNPs
+(\code{too_few_loci}), so none can be high tier, and few or no links say the
+analysis has little to compare the traits on, not that they are unrelated. \code{print()} and \code{\link[=create_report]{create_report()}} show the flag.
 }
 \examples{
 \dontshow{if (gpmap_available()) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

@@ -356,6 +356,8 @@
   return(data.frame(
     trait_pair = paste(tp$trait_name_a, "~", tp$trait_name_b),
     n_loci_shared = tp$n_loci_shared,
+    n_hc_loci_shared = tp$n_hc_loci_shared,
+    low_overlap = ifelse(tp$low_overlap, "yes", ""),
     high = tp$n_high, medium = tp$n_medium, low = tp$n_low, none = tp$n_none,
     stringsAsFactors = FALSE
   ))
