@@ -48,3 +48,21 @@ pak::pak("MRCIEU/gpmapr")
 ```
 
 then restart R.
+
+## Reproducing an analysis
+
+The GPMap's data is updated over time, and coloc group and rare result ids
+change between map versions. Record the versions behind your results:
+
+``` r
+gpmap_version()
+```
+
+To rerun an analysis later, run the same map version locally with
+[`gpmap_local.sh`](https://github.com/MRCIEU/genotype-phenotype-api#running-a-specific-gp-map-version-locally),
+then point gpmapr at it and pin the map version, so gpmapr stops if the API
+serves a different one:
+
+``` r
+options(gpmap_url = "http://localhost:8000", gpmap_map_version = "1.0.0")
+```

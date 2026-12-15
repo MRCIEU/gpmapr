@@ -1,3 +1,16 @@
+# gpmapr 1.0.2
+
+* New `gpmap_version()` returns the API version, the map version of the data
+  the API serves and the git SHA of the API build. Coloc group and rare result
+  ids change between map versions, so record these with your results.
+* The map version is messaged on the first request to an API, and
+  `options(gpmap_map_version = "<version>")` stops requests to an API serving
+  a different map version.
+* `get_gwas(include_summary_stats = TRUE)` works again: the API now serves the
+  summary statistics file itself rather than a link to it. The file is
+  downloaded once per session, and read in full (it is one gzip member per LD
+  block, which readr / vroom can stop reading early).
+
 # gpmapr 1.0.1
 
 * `trait()` and `traits()` now request coloc pairs and full associations in
