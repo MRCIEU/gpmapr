@@ -1,7 +1,9 @@
 ## Update
 
-This is a patch release (1.0.0 -> 1.0.1). gpmapr now requests coloc pairs and full associations in
-the API's columnar format, which is smaller and faster for large traits. See NEWS.md.
+This is a patch release (1.0.1 -> 1.0.2). New `gpmap_version()` reports the API version and the
+map version of the data the API serves, so users can record and reproduce results. It also fixes
+`get_gwas(include_summary_stats = TRUE)`, which failed because the API now serves the summary
+statistics file directly. See NEWS.md.
 
 ## R CMD check results
 
