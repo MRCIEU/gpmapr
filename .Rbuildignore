@@ -14,7 +14,7 @@
 ^\.cursorrules$
 ^\.Rprofile$
 ^data-raw$
-^article$
+^scripts$
 ^vignettes/.*\.Rmd\.orig$
 ^vignettes/precompile\.R$
 _cache$

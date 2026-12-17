@@ -47,6 +47,10 @@ api_request <- function(verb, ..., check_version = TRUE) {
 #'   stops, with upgrade instructions, when this gpmapr version is not listed
 #'   for it in `api_to_package_version`. When the API cannot be reached nothing
 #'   is cached and the request itself reports the problem.
+#'
+#'   It then messages the map version the API serves, and stops when
+#'   `options(gpmap_map_version = ...)` is set to a different one (or the API
+#'   doesn't report one).
 #' @return `TRUE` (invisibly) when compatible, `FALSE` when the version could
 #'   not be fetched.
 #' @keywords internal
@@ -70,6 +74,24 @@ ensure_api_compatible <- function() {
       call. = FALSE
     )
   }
+
+  # Stored by fetch_api_version(); missing when the lookup is mocked
+  info <- .api_state$info[[url]]
+  if (!is.null(info)) {
+    pinned <- getOption("gpmap_map_version")
+    if (!is.null(pinned) && !identical(as.character(info$map_version), as.character(pinned))) {
+      stop(
+        "The GPMap API at ", url, " serves map version ",
+        if (is.null(info$map_version)) "(not reported)" else info$map_version,
+        ", not ", pinned, " as set by options(gpmap_map_version). To run map version ", pinned,
+        " locally, see https://github.com/MRCIEU/genotype-phenotype-api#running-a-specific-gp-map-version-locally",
+        call. = FALSE
+      )
+    }
+    if (!is.null(info$map_version)) {
+      message("GPMap map version ", info$map_version, " (API ", info$version, ") at ", url)
+    }
+  }
   .api_state$compatible[[url]] <- TRUE
   return(invisible(TRUE))
 }
@@ -84,6 +106,8 @@ fetch_api_version <- function(url) {
     return(NULL)
   }
   version <- jsonlite::fromJSON(httr::content(response, "text", encoding = "UTF-8"))
+  if (is.null(.api_state$info)) .api_state$info <- list()
+  .api_state$info[[url]] <- version
   return(version$version)
 }
 
@@ -243,6 +267,26 @@ version_api <- function() {
   version <- httr::content(version, "text", encoding = "UTF-8")
   version <- jsonlite::fromJSON(version)
   return(version$version)
+}
+
+#' @title GPMap version
+#' @description The versions behind the GPMap API in use: the API version, the
+#'   map version of the data it serves, and the git SHA of the API build. Record
+#'   them with your results: coloc group and rare result ids change between map
+#'   versions, so results can only be reproduced against the same map version,
+#'   which can be run locally (see the README). Set
+#'   `options(gpmap_map_version = ...)` to stop if the API serves a different
+#'   map version.
+#' @return A list with `version`, `map_version` and `git_sha` (`NULL` when the
+#'   API doesn't report them) and `url`, the API used
+#' @examplesIf gpmap_available()
+#' gpmap_version()
+#' @export
+gpmap_version <- function() {
+  url <- getOption("gpmap_url")
+  response <- api_get(paste0(url, "/v1/info/version"), check_version = FALSE)
+  info <- jsonlite::fromJSON(httr::content(response, "text", encoding = "UTF-8"))
+  return(list(version = info$version, map_version = info$map_version, git_sha = info$git_sha, url = url))
 }
 
 #' @title Search Options API
@@ -727,24 +771,60 @@ get_gwas_api <- function(gwas_id, include_summary_stats = FALSE, include_associa
 }
 
 #' @title Get a GWAS Summary Stats API
-#' @description Get a GWAS summary stats from the API
+#' @description Get a GWAS summary stats from the API: the summary statistics the GPMap processed from the
+#' upload (`SNP`, `CHR`, `BP`, `EA`, `OA`, `EAF`, `Z`, `BETA`, `SE`, `P`, `IMPUTED`, `LBF_1`), in the LD blocks
+#' where the upload has a signal, on GRCh38 and the GPMap's alleles.
 #' @param gwas_id The ID of the GWAS
-#' @return A list containing the GWAS summary stats
+#' @return A dataframe containing the GWAS summary stats
 #' @noRd
 get_gwas_summary_stats_api <- function(gwas_id) {
+  plain <- tempfile(fileext = ".tsv")
+  on.exit(unlink(plain), add = TRUE)
+  writeLines(.read_gz_lines(.gwas_summary_stats_file(gwas_id)), plain)
+  return(readr::read_tsv(plain, show_col_types = FALSE, progress = FALSE))
+}
+
+# The lines of a gzipped file, read through base R's gzfile() connection: the GPMap's summary statistics
+# file is many gzip members concatenated (one per LD block), which gzfile() reads in full but readr / vroom
+# (1.7 at least) can stop reading early. `keep`, if given, is a function of a chunk of lines returning
+# which to keep; the header line is always kept.
+.read_gz_lines <- function(path, keep = NULL, chunk_size = 200000L) {
+  con <- gzfile(path, open = "rt")
+  on.exit(close(con), add = TRUE)
+  header <- readLines(con, n = 1L, warn = FALSE)
+  chunks <- list()
+  repeat {
+    lines <- readLines(con, n = chunk_size, warn = FALSE)
+    if (length(lines) == 0) {
+      break
+    }
+    if (!is.null(keep)) {
+      lines <- lines[keep(lines)]
+    }
+    chunks[[length(chunks) + 1]] <- lines
+  }
+  return(c(header, unlist(chunks, use.names = FALSE)))
+}
+
+# Path of an upload's summary statistics file, downloaded once per session into tempdir(). The API serves
+# the gzipped file itself; an older API answered with JSON holding a link to the file, which is followed.
+# The download goes to a temporary name first, so an interrupted one is not reused.
+.gwas_summary_stats_file <- function(gwas_id) {
+  path <- file.path(tempdir(), paste0("gpmapr_gwas_summary_stats_", gwas_id, ".tsv.gz"))
+  if (file.exists(path)) {
+    return(path)
+  }
   url <- paste0(getOption("gpmap_url"), "/v1/gwas/", gwas_id, "/summary-stats")
-  summary_stats <- api_get(url, httr::timeout(timeout_seconds))
-  summary_stats <- httr::content(summary_stats, "text", encoding = "UTF-8")
-  summary_stats_url <- jsonlite::fromJSON(summary_stats)
-
-  temp_file <- file.path(tempdir(), paste0("gwas_summary_stats_", gwas_id, ".tsv.gz"))
-  response <- api_get(summary_stats_url, httr::timeout(timeout_seconds))
-  writeBin(httr::content(response, "raw"), temp_file)
-
-  summary_stats_df <- readr::read_tsv(temp_file, show_col_types = FALSE)
-  unlink(temp_file)
-
-  return(summary_stats_df)
+  response <- api_get(url, httr::timeout(timeout_seconds))
+  content_type <- httr::headers(response)[["content-type"]]
+  if (!is.null(content_type) && grepl("json", content_type, fixed = TRUE)) {
+    link <- jsonlite::fromJSON(httr::content(response, "text", encoding = "UTF-8"))
+    response <- api_get(link, httr::timeout(timeout_seconds))
+  }
+  partial <- paste0(path, ".part")
+  writeBin(httr::content(response, "raw"), partial)
+  file.rename(partial, path)
+  return(path)
 }
 
 #' @title Upload a GWAS to the API
